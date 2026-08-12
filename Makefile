@@ -94,6 +94,9 @@ flake8:
 mypy:
 	mypy $(paths)
 
+sqruff:
+	sqruff fix $(paths) --config setup.cfg
+
 # Models
 
 cleanup-collection-yaml:
