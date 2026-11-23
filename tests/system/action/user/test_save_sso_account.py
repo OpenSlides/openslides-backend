@@ -38,7 +38,7 @@ class UserBaseSamlAccount(BaseActionTestCase):
 class UserCommonSamlAccount(UserBaseSamlAccount):
     def test_sso_disabled_error(self) -> None:
         self.update_model("organization/1", {"saml_enabled": False})
-        response = self.request("user.save_saml_account", {})
+        response = self.request("user.save_sso_account", {})
         self.assert_status_code(response, 400)
         self.assertIn(
             "SingleSignOn is not enabled in OpenSlides configuration",
@@ -47,7 +47,7 @@ class UserCommonSamlAccount(UserBaseSamlAccount):
 
     def test_saml_attr_mapping_empty(self) -> None:
         self.update_model("organization/1", {"saml_attr_mapping": Jsonb({})})
-        response = self.request("user.save_saml_account", {})
+        response = self.request("user.save_sso_account", {})
         self.assert_status_code(response, 400)
         self.assertIn(
             "SingleSignOn field attributes are not configured in OpenSlides",
@@ -56,7 +56,7 @@ class UserCommonSamlAccount(UserBaseSamlAccount):
 
     def test_save_attr_no_saml_id_provided(self) -> None:
         response = self.request(
-            "user.save_saml_account", {"firstName": "Joe", "lastName": "Cartwright"}
+            "user.save_sso_account", {"firstName": "Joe", "lastName": "Cartwright"}
         )
         self.assert_status_code(response, 400)
         self.assertIn(
@@ -66,7 +66,7 @@ class UserCommonSamlAccount(UserBaseSamlAccount):
 
     def test_save_attr_empty_saml_id_provided(self) -> None:
         response = self.request(
-            "user.save_saml_account", {"username": "", "lastName": "Cartwright"}
+            "user.save_sso_account", {"username": "", "lastName": "Cartwright"}
         )
         self.assert_status_code(response, 400)
         self.assertIn(
@@ -76,7 +76,7 @@ class UserCommonSamlAccount(UserBaseSamlAccount):
 
     def test_save_attr_empty_saml_id_list_provided(self) -> None:
         response = self.request(
-            "user.save_saml_account", {"username": [], "lastName": "Cartwright"}
+            "user.save_sso_account", {"username": [], "lastName": "Cartwright"}
         )
         self.assert_status_code(response, 400)
         self.assertIn(
@@ -86,7 +86,7 @@ class UserCommonSamlAccount(UserBaseSamlAccount):
 
     def test_save_more_than_one_user_instances_provided(self) -> None:
         response = self.request_multi(
-            "user.save_saml_account", [{"username": "Joe"}, {"username": "Ben"}]
+            "user.save_sso_account", [{"username": "Joe"}, {"username": "Ben"}]
         )
         self.assert_status_code(response, 400)
         self.assertIn(
@@ -109,7 +109,7 @@ class UserCommonSamlAccount(UserBaseSamlAccount):
             }
         )
         response = self.request(
-            "user.save_saml_account",
+            "user.save_sso_account",
             {"username": "Joe", "default_number": "Cartwright"},
         )
         self.assert_status_code(response, 200)
@@ -117,7 +117,7 @@ class UserCommonSamlAccount(UserBaseSamlAccount):
 
     def test_create_new_gender(self) -> None:
         response = self.request(
-            "user.save_saml_account",
+            "user.save_sso_account",
             {
                 "username": "111222333",
                 "gender": "cloud",
@@ -137,7 +137,7 @@ class UserCommonSamlAccount(UserBaseSamlAccount):
 class UserCreateSamlAccount(UserBaseSamlAccount):
     def test_create_saml_account_all_fields(self) -> None:
         response = self.request(
-            "user.save_saml_account",
+            "user.save_sso_account",
             {
                 "username": "111222333",
                 "title": "Dr.",
@@ -175,7 +175,7 @@ class UserCreateSamlAccount(UserBaseSamlAccount):
 
     def test_create_saml_account_all_fields_as_list(self) -> None:
         response = self.request(
-            "user.save_saml_account",
+            "user.save_sso_account",
             {
                 "username": ["111222333"],
                 "title": ["Dr."],
@@ -214,7 +214,7 @@ class UserCreateSamlAccount(UserBaseSamlAccount):
             }
         )
         response = self.request(
-            "user.save_saml_account",
+            "user.save_sso_account",
             {
                 "username": "SAMLID",
                 "firstName": "Max",
@@ -247,7 +247,7 @@ class UserUpdateSamlAccount(UserBaseSamlAccount):
     def test_update_saml_account_correct(self) -> None:
         self.set_models({"user/78": {"username": "111222333", "saml_id": "111222333"}})
         response = self.request(
-            "user.save_saml_account",
+            "user.save_sso_account",
             {
                 "username": "111222333",
                 "title": "Dr.",
@@ -277,7 +277,7 @@ class UserUpdateSamlAccount(UserBaseSamlAccount):
             }
         )
         response = self.request(
-            "user.save_saml_account",
+            "user.save_sso_account",
             {
                 "username": "111222333",
                 "title": "Dr.",
@@ -323,7 +323,7 @@ class UserUpdateSamlAccount(UserBaseSamlAccount):
 
         self.set_models({"user/78": user_data})
         response = self.request(
-            "user.save_saml_account",
+            "user.save_sso_account",
             {
                 "username": "111222333",
                 "title": "Dr.",
@@ -357,7 +357,7 @@ class UserUpdateSamlAccount(UserBaseSamlAccount):
             }
         )
         response = self.request(
-            "user.save_saml_account",
+            "user.save_sso_account",
             {
                 "username": ["111222333"],
                 "title": "Drx.",
@@ -393,7 +393,7 @@ class UserUpdateSamlAccount(UserBaseSamlAccount):
             }
         )
         response = self.request(
-            "user.save_saml_account",
+            "user.save_sso_account",
             {
                 "username": "111222333",
                 "title": "Dr.",
@@ -419,7 +419,7 @@ class UserUpdateSamlAccount(UserBaseSamlAccount):
 class UserSamlAccountBoolean(UserBaseSamlAccount):
     def test_create_saml_account_boolean_defaults(self) -> None:
         response = self.request(
-            "user.save_saml_account",
+            "user.save_sso_account",
             {
                 "username": ["111222333"],
             },
@@ -443,7 +443,7 @@ class UserSamlAccountBoolean(UserBaseSamlAccount):
 
     def test_create_saml_account_boolean_string_types_true_N(self) -> None:
         response = self.request(
-            "user.save_saml_account",
+            "user.save_sso_account",
             {"username": ["111"], "is_active": "true", "is_person": "N"},
         )
         self.assert_status_code(response, 200)
@@ -459,14 +459,14 @@ class UserSamlAccountBoolean(UserBaseSamlAccount):
 
     def test_create_saml_account_boolean_string_types_error(self) -> None:
         response = self.request(
-            "user.save_saml_account", {"username": ["111"], "is_active": "tru"}
+            "user.save_sso_account", {"username": ["111"], "is_active": "tru"}
         )
         self.assert_status_code(response, 400)
         self.assertIn("Could not parse tru, expect boolean", response.json["message"])
 
     def test_create_saml_account_boolean_integer_types_1_0(self) -> None:
         response = self.request(
-            "user.save_saml_account",
+            "user.save_sso_account",
             {"username": ["111"], "is_active": 1, "is_person": 0},
         )
         self.assert_status_code(response, 200)
@@ -482,7 +482,7 @@ class UserSamlAccountBoolean(UserBaseSamlAccount):
 
     def test_create_saml_account_boolean_integer_types_error(self) -> None:
         response = self.request(
-            "user.save_saml_account", {"username": ["111"], "is_active": 2}
+            "user.save_sso_account", {"username": ["111"], "is_active": 2}
         )
         self.assert_status_code(response, 400)
         self.assertIn("Could not parse 2, expect boolean", response.json["message"])
@@ -596,7 +596,7 @@ class UserAddToGroup(UserBaseSamlAccount):
             * vote weight accepts integers but no floats
         """
         response = self.request(
-            "user.save_saml_account",
+            "user.save_sso_account",
             {
                 "username": ["111"],
                 "member_number": "LV_Königholz",
@@ -615,7 +615,7 @@ class UserAddToGroup(UserBaseSamlAccount):
         )
         self.assert_status_code(response, 200)
         self.app.logger.warning.assert_called_with(  # type: ignore
-            "save_saml_account found no group in meeting 'Kreistag' for ['not_a_group'], but used default_group of meeting"
+            "save_sso_account found no group in meeting 'Kreistag' for ['not_a_group'], but used default_group of meeting"
         )
         self.assert_model_exists(
             "user/2",
@@ -684,7 +684,7 @@ class UserAddToGroup(UserBaseSamlAccount):
         ]
         self.set_models({"organization/1": self.organization})
         response = self.request(
-            "user.save_saml_account",
+            "user.save_sso_account",
             {
                 "username": ["111"],
                 "member_number": "LV_Königholz",
@@ -741,7 +741,7 @@ class UserAddToGroup(UserBaseSamlAccount):
         * using vote weight as decimal string of the shape 0.*
         """
         response = self.request(
-            "user.save_saml_account",
+            "user.save_sso_account",
             {
                 "username": ["111"],
                 "member_number": "LV_Königholz",
@@ -790,7 +790,7 @@ class UserAddToGroup(UserBaseSamlAccount):
         self.organization["saml_attr_mapping"] = Jsonb(self.saml_attr_mapping)
         self.set_models({"organization/1": self.organization})
         response = self.request(
-            "user.save_saml_account",
+            "user.save_sso_account",
             {
                 "username": ["111"],
                 "member_number": "LV_Königholz",
@@ -837,7 +837,7 @@ class UserAddToGroup(UserBaseSamlAccount):
         self.organization["saml_attr_mapping"] = Jsonb(self.saml_attr_mapping)
         self.set_models({"organization/1": self.organization})
         response = self.request(
-            "user.save_saml_account",
+            "user.save_sso_account",
             {
                 "username": ["111"],
                 "member_number": "LV_Königholz",
@@ -896,7 +896,7 @@ class UserAddToGroup(UserBaseSamlAccount):
         del self.meeting_mappers[1]
         self.set_models({"organization/1": self.organization})
         response = self.request(
-            "user.save_saml_account",
+            "user.save_sso_account",
             {
                 "username": ["111"],
                 "member_number": "LV_Königholz",
@@ -932,7 +932,7 @@ class UserAddToGroup(UserBaseSamlAccount):
         del self.meeting_mappers[1]
         self.set_models({"organization/1": self.organization})
         response = self.request(
-            "user.save_saml_account",
+            "user.save_sso_account",
             {
                 "username": ["111"],
                 "member_number": "LV_Königholz",
@@ -971,7 +971,7 @@ class UserAddToGroup(UserBaseSamlAccount):
         del self.meeting_mappers[1]
         self.set_models({"organization/1": self.organization})
         response = self.request(
-            "user.save_saml_account",
+            "user.save_sso_account",
             {
                 "username": ["111"],
                 "member_number": "LV_Königholz",
@@ -987,7 +987,7 @@ class UserAddToGroup(UserBaseSamlAccount):
         )
         self.assert_status_code(response, 200)
         self.app.logger.warning.assert_called_with(  # type: ignore
-            "save_saml_account found no meetings for 1 meetings with external_ids ['Bundestag']"
+            "save_sso_account found no meetings for 1 meetings with external_ids ['Bundestag']"
         )
         self.assert_model_exists(
             "user/2",
@@ -1009,7 +1009,7 @@ class UserAddToGroup(UserBaseSamlAccount):
         """
         self.create_model("structure_level/1", {"name": "structure1", "meeting_id": 1})
         response = self.request(
-            "user.save_saml_account",
+            "user.save_sso_account",
             {
                 "username": ["111"],
                 "member_number": "LV_Königholz",
@@ -1058,7 +1058,7 @@ class UserAddToGroup(UserBaseSamlAccount):
         ]
         self.set_models({"organization/1": self.organization})
         response = self.request(
-            "user.save_saml_account",
+            "user.save_sso_account",
             {
                 "username": ["111"],
                 "member_number": "LV_Königholz",
@@ -1115,7 +1115,7 @@ class UserAddToGroup(UserBaseSamlAccount):
         self.meeting_mappers[1]["mappings"]["groups"][0]["default"] = "Delegates"  # type: ignore
         self.set_models({"organization/1": self.organization})
         response = self.request(
-            "user.save_saml_account", {"username": ["admin_saml"], "yes": "to_all"}
+            "user.save_sso_account", {"username": ["admin_saml"], "yes": "to_all"}
         )
         self.assert_status_code(response, 200)
         self.assert_model_exists(
@@ -1161,7 +1161,7 @@ class UserAddToGroup(UserBaseSamlAccount):
             }
         )
         response = self.request(
-            "user.save_saml_account",
+            "user.save_sso_account",
             {
                 "username": ["admin_saml"],
                 "member_number": "LV_Königholz",
@@ -1243,7 +1243,7 @@ class UserAddToGroup(UserBaseSamlAccount):
             }
         )
         response = self.request(
-            "user.save_saml_account",
+            "user.save_sso_account",
             {
                 "username": ["admin_saml"],
                 "email": "holzi@holz.de",
@@ -1320,7 +1320,7 @@ class UserAddToGroup(UserBaseSamlAccount):
             }
         )
         response = self.request(
-            "user.save_saml_account",
+            "user.save_sso_account",
             {
                 "username": ["admin_saml"],
                 "member_number": "LV_Königholz",
@@ -1369,7 +1369,7 @@ class UserAddToGroup(UserBaseSamlAccount):
         self.set_user_groups(1, [2])
         self.set_models({"organization/1": self.organization})
         response = self.request(
-            "user.save_saml_account",
+            "user.save_sso_account",
             {
                 "username": ["admin_saml"],
                 "member_number": "LV_Königholz",
@@ -1413,7 +1413,7 @@ class UserAddToGroup(UserBaseSamlAccount):
         """
         self.set_user_groups(1, [1, 3])
         response = self.request(
-            "user.save_saml_account",
+            "user.save_sso_account",
             {
                 "username": ["admin_saml"],
                 "member_number": "LV_Königholz",

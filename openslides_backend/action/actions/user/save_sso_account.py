@@ -54,8 +54,9 @@ allowed_meeting_user_fields = [
 ]
 
 
-@register_action("user.save_saml_account", action_type=ActionType.STACK_INTERNAL)
-class UserSaveSamlAccount(
+# TODO rename also in auth service
+@register_action("user.save_sso_account", action_type=ActionType.STACK_INTERNAL)
+class UserSaveSsoAccount(
     EmailCheckMixin,
     UsernameMixin,
     SingularActionMixin,
@@ -91,7 +92,7 @@ class UserSaveSamlAccount(
             )
         self.schema = {
             "$schema": schema_version,
-            "title": "create saml account schema",
+            "title": "create sso account schema",
             "type": "object",
             "properties": {
                 payload_field: {
@@ -191,7 +192,7 @@ class UserSaveSamlAccount(
                 instance["gender_id"] = gender_id
             else:
                 self.logger.warning(
-                    f"save_saml_account could neither find nor create {gender}. Not handling gender."
+                    f"save_sso_account could neither find nor create {gender}. Not handling gender."
                 )
         # Empty string: remove gender_id
         elif gender == "":

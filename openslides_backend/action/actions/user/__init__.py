@@ -11,7 +11,7 @@ from . import (  # noqa
     participant_import,
     participant_json_upload,
     reset_password_to_default,
-    save_saml_account,
+    save_sso_account,
     send_invitation_email,
     set_password,
     set_password_self,
