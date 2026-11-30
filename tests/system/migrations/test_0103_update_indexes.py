@@ -1,0 +1,180 @@
+from psycopg import sql
+
+from openslides_backend.migrations.migration_helper import MigrationState
+from openslides_backend.services.postgresql.db_connection_handling import (
+    get_new_os_conn,
+)
+from openslides_backend.shared.exceptions import BadCodingException
+from tests.system.migrations.base_migration_test import BaseMigrationTestCase
+
+
+class TestMigration103(BaseMigrationTestCase):
+    migration_number = 103
+
+    def test_0103(self) -> None:
+        schema_and_corrupt_constraints = (
+            (
+                "meeting_t",
+                "unique_meeting_external_id",
+                "meeting_m_external_id_key",
+            ),
+            (
+                "meeting_t",
+                "unique_meeting_default_group_id",
+                "meeting_m_default_group_id_key",
+            ),
+            (
+                "meeting_mediafile_t",
+                "unique_meeting_mediafile_mediafile_id_meeting_id",
+                "meeting_mediafile_m_mediafile_id_meeting_id_key",
+            ),
+            (
+                "mediafile_t",
+                "unique_mediafile_title_parent_id_owner_id",
+                "mediafile_m_title_parent_id_owner_id_key",
+            ),
+            (
+                "assignment_t",
+                "unique_assignment_sequential_number_meeting_id",
+                "assignment_m_sequential_number_meeting_id_key",
+            ),
+            (
+                "gm_tag_tagged_ids_t",
+                "unique_tag_id_tagged_id",
+                "gm_tag_tagged_ids_m_tag_id_tagged_id_key",
+            ),
+            (
+                "nm_chat_group_read_group_ids_group_t",
+                "pk_nm_chat_group_read_group_ids_group_t",
+                "nm_chat_group_read_group_ids_group_m_pkey",
+            ),
+        )
+        schema_and_corrupt_indexes = (
+            (
+                "idx_nm_chat_group_read_group_ids_group_t_chat_group_id",
+                "nm_chat_group_read_group_ids_group_m_chat_group_id_idx",
+            ),
+            (
+                "idx_nm_chat_group_read_group_ids_group_t_group_id",
+                "nm_chat_group_read_group_ids_group_m_group_id_idx",
+            ),
+            (
+                "idx_gm_tag_tagged_ids_t_tagged_id_agenda_item_id",
+                "gm_tag_tagged_ids_m_tagged_id_agenda_item_id_idx",
+            ),
+        )
+        removed_indexes = [
+            "idx_agenda_item_t_content_object_id_motion_id",
+            "idx_agenda_item_t_content_object_id_motion_block_id",
+            "idx_agenda_item_t_content_object_id_assignment_id",
+            "idx_agenda_item_t_content_object_id_topic_id",
+            "idx_committee_t_default_meeting_id",
+            "idx_list_of_speakers_t_content_object_id_motion_id",
+            "idx_list_of_speakers_t_content_object_id_motion_block_id",
+            "idx_list_of_speakers_t_content_object_id_assignment_id",
+            "idx_list_of_speakers_t_content_object_id_topic_id",
+            "idx_list_of_speakers_t_content_object_id_meeting_mediafile_id",
+            "idx_meeting_t_motions_default_workflow_id",
+            "idx_meeting_t_motions_default_amendment_workflow_id",
+            "idx_meeting_t_logo_projector_main_id",
+            "idx_meeting_t_logo_projector_header_id",
+            "idx_meeting_t_logo_web_header_id",
+            "idx_meeting_t_logo_pdf_header_l_id",
+            "idx_meeting_t_logo_pdf_header_r_id",
+            "idx_meeting_t_logo_pdf_footer_l_id",
+            "idx_meeting_t_logo_pdf_footer_r_id",
+            "idx_meeting_t_logo_pdf_ballot_paper_id",
+            "idx_meeting_t_font_regular_id",
+            "idx_meeting_t_font_italic_id",
+            "idx_meeting_t_font_bold_id",
+            "idx_meeting_t_font_bold_italic_id",
+            "idx_meeting_t_font_monospace_id",
+            "idx_meeting_t_font_chyron_speaker_name_id",
+            "idx_meeting_t_font_projector_h1_id",
+            "idx_meeting_t_font_projector_h2_id",
+            "idx_meeting_t_reference_projector_id",
+            "idx_meeting_t_list_of_speakers_countdown_id",
+            "idx_meeting_t_poll_countdown_id",
+            "idx_meeting_t_default_group_id",
+            "idx_meeting_t_admin_group_id",
+            "idx_meeting_t_anonymous_group_id",
+            "idx_motion_workflow_t_first_state_id",
+            "idx_option_t_content_object_id_poll_candidate_list_id",
+            "idx_organization_t_theme_id",
+            "idx_poll_t_global_option_id",
+        ]
+        constraints_to_drop = [
+            constraints[2] for constraints in schema_and_corrupt_constraints
+        ]
+        indexes_to_drop = (
+            [constraints[1] for constraints in schema_and_corrupt_indexes]
+            + removed_indexes
+            + ["meeting_m_default_group_id_idx"]
+        )
+        constraints_to_create = [
+            constraints[1] for constraints in schema_and_corrupt_constraints
+        ]
+        indexes_to_create = [
+            constraints[0] for constraints in schema_and_corrupt_indexes
+        ]
+        with get_new_os_conn() as conn:
+            with conn.cursor() as curs:
+                # Introduce some arbitrary changes to the triggers, to see if they're fully reverted to standard build by the migration
+                for (
+                    table,
+                    schema_constraint,
+                    corrupted_contraint,
+                ) in schema_and_corrupt_constraints:
+                    curs.execute(
+                        sql.SQL(
+                            "ALTER TABLE {table} RENAME CONSTRAINT {schema_constraint} TO {corrupted_contraint};"
+                        ).format(
+                            table=sql.Identifier(table),
+                            schema_constraint=sql.Identifier(schema_constraint),
+                            corrupted_contraint=sql.Identifier(corrupted_contraint),
+                        )
+                    )
+                curs.execute(
+                    "CREATE INDEX meeting_m_default_group_id_idx ON meeting_t (default_group_id);"
+                )
+                for schema_index, corrupted_index in schema_and_corrupt_indexes:
+                    curs.execute(
+                        sql.SQL(
+                            "ALTER INDEX {schema_index} RENAME TO {corrupted_index};"
+                        ).format(
+                            schema_index=sql.Identifier(schema_index),
+                            corrupted_index=sql.Identifier(corrupted_index),
+                        )
+                    )
+                for constraint in constraints_to_drop:
+                    self.assert_table_constraint_exists(curs, constraint)
+                for constraint in constraints_to_create:
+                    self.assert_table_constraint_not_exists(curs, constraint)
+                for index in indexes_to_drop:
+                    self.assert_index_exists(curs, index)
+                for index in indexes_to_create:
+                    self.assert_index_not_exists(curs, index)
+        manager = self.create_migration_manager()
+
+        intermediate_result = self.make_migration_request(manager)
+        if intermediate_result["status"] == MigrationState.MIGRATION_FAILED:
+            raise BadCodingException(
+                f"Migration failed with message: {intermediate_result['exception']}."
+            )
+        if intermediate_result["status"] != MigrationState.FINALIZED:
+            self.wait_for_migration_thread(self.MAX_WAIT)
+
+        self.assert_migration_finalized()
+        with get_new_os_conn() as conn:
+            with conn.cursor() as curs:
+                for constraint in constraints_to_drop:
+                    self.assert_table_constraint_not_exists(curs, constraint)
+                for constraint in constraints_to_create:
+                    self.assert_table_constraint_exists(curs, constraint)
+                for index in indexes_to_drop:
+                    self.assert_index_not_exists(curs, index)
+                for index in indexes_to_create:
+                    self.assert_index_exists(curs, index)
+        # TODO: also check deferrable
+        # TODO: Check fields
+        # TODO: for unique: check strict
