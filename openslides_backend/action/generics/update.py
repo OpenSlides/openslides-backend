@@ -11,6 +11,8 @@ class UpdateAction(Action):
     Generic update action.
     """
 
+    defer_constraints: list[str] | None = None
+
     def base_update_instance(self, instance: dict[str, Any]) -> dict[str, Any]:
         # Primary instance manipulation for defaults and extra fields.
         instance = self.update_instance(instance)

@@ -441,6 +441,8 @@ class Action(BaseServiceProvider, metaclass=SchemaProvider):
                 self.apply_event(event)
                 events_by_type[event["type"]].append(event)
             information = self.get_full_history_information()
+            if defer_constraints := getattr(self, "defer_constraints", None):
+                write_request.defer_constraints = defer_constraints
             if self.is_sub_call:
                 write_request.information = information
             elif information:
