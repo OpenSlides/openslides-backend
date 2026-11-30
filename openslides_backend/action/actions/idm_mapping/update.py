@@ -15,6 +15,7 @@ class IdmMappingUpdate(UpdateAction):
     schema = DefaultSchema(IdmMapping()).get_update_schema(
         optional_properties=[
             "idm_field",
+            "os_field",
             "default_value",
             "allow_update",
             "override_default",
