@@ -212,6 +212,12 @@ class TestMigration103(BaseMigrationTestCase):
                 self.assert_view_exists(curs, "idm_mapping")
                 self.assert_trigger_exists(curs, "tr_log_idm_mapping")
                 self.assert_trigger_exists(curs, "tr_log_idm_mapping_mapper_id")
+                self.assert_constraint_existance(
+                    curs,
+                    "idm_mapping_t",
+                    "unique_idm_mapping_mapper_id_os_field",
+                    constraint_type="UNIQUE",
+                )
 
                 # check if default is applied to both old meetings (1)
                 # and meetings created after the migration is finalized (4).
