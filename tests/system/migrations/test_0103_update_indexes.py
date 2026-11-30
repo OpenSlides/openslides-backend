@@ -17,36 +17,43 @@ class TestMigration103(BaseMigrationTestCase):
                 "meeting_t",
                 "unique_meeting_external_id",
                 "meeting_m_external_id_key",
+                "external_id",
             ),
             (
                 "meeting_t",
                 "unique_meeting_default_group_id",
                 "meeting_m_default_group_id_key",
+                "default_group_id",
             ),
             (
                 "meeting_mediafile_t",
                 "unique_meeting_mediafile_mediafile_id_meeting_id",
                 "meeting_mediafile_m_mediafile_id_meeting_id_key",
+                "mediafile_id, meeting_id",
             ),
             (
                 "mediafile_t",
                 "unique_mediafile_title_parent_id_owner_id",
                 "mediafile_m_title_parent_id_owner_id_key",
+                "title, parent_id, owner_id",
             ),
             (
                 "assignment_t",
                 "unique_assignment_sequential_number_meeting_id",
                 "assignment_m_sequential_number_meeting_id_key",
+                "sequential_number, meeting_id",
             ),
             (
                 "gm_tag_tagged_ids_t",
                 "unique_tag_id_tagged_id",
                 "gm_tag_tagged_ids_m_tag_id_tagged_id_key",
+                "tag_id, tagged_id",
             ),
             (
                 "nm_chat_group_read_group_ids_group_t",
                 "pk_nm_chat_group_read_group_ids_group_t",
                 "nm_chat_group_read_group_ids_group_m_pkey",
+                "chat_group_id, group_id",
             ),
         )
         schema_and_corrupt_indexes = (
@@ -111,9 +118,10 @@ class TestMigration103(BaseMigrationTestCase):
             + removed_indexes
             + ["meeting_m_default_group_id_idx"]
         )
-        constraints_to_create = [
-            constraints[1] for constraints in schema_and_corrupt_constraints
-        ]
+        constraints_to_create = {
+            constraints[1]: constraints[3]
+            for constraints in schema_and_corrupt_constraints
+        }
         indexes_to_create = [
             constraints[0] for constraints in schema_and_corrupt_indexes
         ]
@@ -124,6 +132,7 @@ class TestMigration103(BaseMigrationTestCase):
                     table,
                     schema_constraint,
                     corrupted_contraint,
+                    _,
                 ) in schema_and_corrupt_constraints:
                     curs.execute(
                         sql.SQL(
@@ -148,7 +157,7 @@ class TestMigration103(BaseMigrationTestCase):
                     )
                 for constraint in constraints_to_drop:
                     self.assert_table_constraint_exists(curs, constraint)
-                for constraint in constraints_to_create:
+                for constraint in constraints_to_create.keys():
                     self.assert_table_constraint_not_exists(curs, constraint)
                 for index in indexes_to_drop:
                     self.assert_index_exists(curs, index)
@@ -169,12 +178,48 @@ class TestMigration103(BaseMigrationTestCase):
             with conn.cursor() as curs:
                 for constraint in constraints_to_drop:
                     self.assert_table_constraint_not_exists(curs, constraint)
-                for constraint in constraints_to_create:
-                    self.assert_table_constraint_exists(curs, constraint)
                 for index in indexes_to_drop:
                     self.assert_index_not_exists(curs, index)
+
+                for constraint, on_columns in constraints_to_create.items():
+                    self.assert_table_constraint_exists(curs, constraint)
+                    if constraint == "pk_nm_chat_group_read_group_ids_group_t":
+                        continue
+
+                    row = curs.execute(f"""
+                            SELECT
+                                split_part(split_part(i.indexdef, '(', 2), ')', 1 ) as on_columns,
+                                c.nulls_distinct
+                            FROM pg_indexes i
+                            JOIN information_schema.table_constraints c
+                            ON c.constraint_name = i.indexname
+                            WHERE i.indexname = '{constraint}';""").fetchone()
+                    assert row == {
+                        "on_columns": on_columns,
+                        "nulls_distinct": (
+                            "NO"
+                            if constraint == "unique_mediafile_title_parent_id_owner_id"
+                            else "YES"
+                        ),
+                    }
+
+                row = curs.execute("""
+                        SELECT
+                            split_part(split_part(indexdef, '(', 2), ')', 1 ) as on_columns
+                        FROM pg_indexes
+                        WHERE indexname = 'pk_nm_chat_group_read_group_ids_group_t';
+                    """).fetchone()
+                assert row == {"on_columns": "chat_group_id, group_id"}
+
                 for index in indexes_to_create:
                     self.assert_index_exists(curs, index)
+                    if constraint == "pk_nm_chat_group_read_group_ids_group_t":
+                        query = f"""
+                            SELECT
+                                split_part(split_part(indexdef, '(', 2), ')', 1 ) as on_columns
+                            FROM pg_indexes
+                            WHERE indexname = '{index}';
+                        """
+                    row = curs.execute(query).fetchone()
+                    assert row == {"on_columns": index.split("_t_")[1]}
         # TODO: also check deferrable
-        # TODO: Check fields
-        # TODO: for unique: check strict
