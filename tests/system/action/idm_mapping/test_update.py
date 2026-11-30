@@ -40,12 +40,12 @@ class IdmMappingUpdateActionTest(BaseActionTestCase):
             "idm_mapping.update",
             [
                 {
-                    "id":1,
+                    "id": 1,
                     "idm_field": "ew_its_also_a_field",
                     "os_field": "number",
                 },
                 {
-                    "id":2,
+                    "id": 2,
                     "idm_field": "ew_its_yet_another_field",
                     "os_field": "vote_weight",
                 },
@@ -95,16 +95,22 @@ class IdmMappingUpdateActionTest(BaseActionTestCase):
             response.json["message"]
             == 'idm_mapping/2: duplicate key value violates unique constraint "unique_idm_mapping_mapper_id_os_field"\nDETAIL:  Key (mapper_id, os_field)=(1, number) already exists.'
         )
-        self.assert_model_exists("idm_mapping/1", {
-            "idm_field": "yo",
-            "os_field": "number",
-            "mapper_id": 1,
-        })
-        self.assert_model_exists("idm_mapping/2", {
-            "idm_field": "yup",
-            "os_field": "comment",
-            "mapper_id": 1,
-        })
+        self.assert_model_exists(
+            "idm_mapping/1",
+            {
+                "idm_field": "yo",
+                "os_field": "number",
+                "mapper_id": 1,
+            },
+        )
+        self.assert_model_exists(
+            "idm_mapping/2",
+            {
+                "idm_field": "yup",
+                "os_field": "comment",
+                "mapper_id": 1,
+            },
+        )
 
     def test_update_multiple_same_os_field_on_different_mapper(self) -> None:
         self.set_models(
