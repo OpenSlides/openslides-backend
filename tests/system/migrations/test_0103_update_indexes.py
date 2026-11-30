@@ -204,7 +204,9 @@ class TestMigration103(BaseMigrationTestCase):
                             if constraint == "unique_mediafile_title_parent_id_owner_id"
                             else "YES"
                         ),
-                        "is_deferrable": "YES",
+                        "is_deferrable": (
+                            "NO" if constraint == "unique_tag_id_tagged_id" else "YES"
+                        ),
                         "initially_deferred": "NO",
                     }
 
@@ -214,6 +216,7 @@ class TestMigration103(BaseMigrationTestCase):
                     "unique_gender_name",
                     "unique_meeting_logo_projector_header_id",
                     "unique_list_of_speakers_content_object_id_motion_block_id",
+                    "unique_meeting_mediafile_id_attachment_id",
                 ]:
                     row = curs.execute(f"""
                         SELECT
@@ -221,7 +224,14 @@ class TestMigration103(BaseMigrationTestCase):
                             initially_deferred
                         FROM information_schema.table_constraints
                         WHERE constraint_name = '{constraint}';""").fetchone()
-                    assert row == {"is_deferrable": "YES", "initially_deferred": "NO"}
+                    assert row == {
+                        "is_deferrable": (
+                            "NO"
+                            if constraint == "unique_meeting_mediafile_id_attachment_id"
+                            else "YES"
+                        ),
+                        "initially_deferred": "NO",
+                    }
 
                 # Check primary key recreated correctly
                 row = curs.execute("""

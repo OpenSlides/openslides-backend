@@ -142,8 +142,9 @@ class Migration(BaseMigration):
             for name, attributes in create_indexes.items():
                 if attributes["contype"] == "u":
                     strict = " NULLS NOT DISTINCT" if attributes.get("strict") else ""
+                    deferrable = "" if table_name.startswith("gm_") else " DEFERRABLE"
                     curs.execute(
-                        f"ALTER TABLE {table_name} ADD CONSTRAINT {name} UNIQUE{strict} ({attributes['fields']}) DEFERRABLE;"
+                        f"ALTER TABLE {table_name} ADD CONSTRAINT {name} UNIQUE{strict} ({attributes['fields']}){deferrable};"
                     )
                 elif attributes["contype"] == "p":
                     curs.execute(
