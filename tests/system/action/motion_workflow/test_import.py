@@ -70,6 +70,72 @@ class MotionWorkflowImport(BaseActionTestCase):
             },
         )
 
+    def test_import_withdraw(self) -> None:
+        response = self.request(
+            "motion_workflow.import",
+            {
+                "name": "test_Xcdfgee",
+                "meeting_id": 42,
+                "first_state_name": "begin",
+                "states": [
+                    {
+                        **self.get_state("begin", [], []),
+                        "submitter_withdraw_state_name": "banana",
+                        "is_internal": True,
+                        "state_button_label": "apple",
+                    },
+                    self.get_state("banana", [], [], 2),
+                ],
+            },
+        )
+        self.assert_status_code(response, 200)
+        self.assert_model_exists(
+            "motion_workflow/43",
+            {
+                "name": "test_Xcdfgee",
+                "first_state_id": 43,
+                "sequential_number": 2,
+            },
+        )
+        self.assert_model_exists(
+            "motion_state/43",
+            {
+                "workflow_id": 43,
+                "name": "begin",
+                "first_state_of_workflow_id": 43,
+                "weight": 1,
+                "set_workflow_timestamp": True,
+                "allow_motion_forwarding": True,
+                "allow_amendment_forwarding": True,
+                "is_internal": True,
+                "state_button_label": "apple",
+            },
+        )
+        self.assert_model_exists(
+            "motion_state/43",
+            {
+                "workflow_id": 43,
+                "name": "begin",
+                "first_state_of_workflow_id": 43,
+                "weight": 1,
+                "set_workflow_timestamp": True,
+                "allow_motion_forwarding": True,
+                "allow_amendment_forwarding": True,
+                "submitter_withdraw_state_id": 44,
+            },
+        )
+        self.assert_model_exists(
+            "motion_state/44",
+            {
+                "workflow_id": 43,
+                "name": "banana",
+                "weight": 2,
+                "set_workflow_timestamp": True,
+                "allow_motion_forwarding": True,
+                "allow_amendment_forwarding": True,
+            },
+        )
+
     def test_import_one_state_no_first_state_name(self) -> None:
         response = self.request(
             "motion_workflow.import",
@@ -102,7 +168,28 @@ class MotionWorkflowImport(BaseActionTestCase):
         )
         self.assert_status_code(response, 400)
         self.assertEqual(
-            "Some state names in first_state_name or next_state_names or previous_state_names are not found in the state list.",
+            "Some state names in first_state_name, next_state_names, previous_state_names or submitter_withdraw_state_name are not found in the state list.",
+            response.json["message"],
+        )
+
+    def test_import_missing_state_withdraw(self) -> None:
+        response = self.request(
+            "motion_workflow.import",
+            {
+                "name": "test_Xcdfgee",
+                "meeting_id": 42,
+                "first_state_name": "begin",
+                "states": [
+                    {
+                        **self.get_state("begin", [], []),
+                        "submitter_withdraw_state_name": "banana",
+                    }
+                ],
+            },
+        )
+        self.assert_status_code(response, 400)
+        self.assertEqual(
+            "Some state names in first_state_name, next_state_names, previous_state_names or submitter_withdraw_state_name are not found in the state list.",
             response.json["message"],
         )
 
@@ -118,7 +205,7 @@ class MotionWorkflowImport(BaseActionTestCase):
         )
         self.assert_status_code(response, 400)
         self.assertEqual(
-            "Some state names in first_state_name or next_state_names or previous_state_names are not found in the state list.",
+            "Some state names in first_state_name, next_state_names, previous_state_names or submitter_withdraw_state_name are not found in the state list.",
             response.json["message"],
         )
 
@@ -134,7 +221,7 @@ class MotionWorkflowImport(BaseActionTestCase):
         )
         self.assert_status_code(response, 400)
         self.assertEqual(
-            "Some state names in first_state_name or next_state_names or previous_state_names are not found in the state list.",
+            "Some state names in first_state_name, next_state_names, previous_state_names or submitter_withdraw_state_name are not found in the state list.",
             response.json["message"],
         )
 
