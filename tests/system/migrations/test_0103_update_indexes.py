@@ -186,10 +186,13 @@ class TestMigration103(BaseMigrationTestCase):
                     if constraint == "pk_nm_chat_group_read_group_ids_group_t":
                         continue
 
+                    # Check unique constraints recreated correctly
                     row = curs.execute(f"""
                             SELECT
                                 split_part(split_part(i.indexdef, '(', 2), ')', 1 ) as on_columns,
-                                c.nulls_distinct
+                                c.nulls_distinct,
+                                c.is_deferrable,
+                                c.initially_deferred
                             FROM pg_indexes i
                             JOIN information_schema.table_constraints c
                             ON c.constraint_name = i.indexname
@@ -201,8 +204,26 @@ class TestMigration103(BaseMigrationTestCase):
                             if constraint == "unique_mediafile_title_parent_id_owner_id"
                             else "YES"
                         ),
+                        "is_deferrable": "YES",
+                        "initially_deferred": "NO",
                     }
 
+                # Check unique constraints with correct names recreated with deferrable
+                for constraint in [
+                    "unique_chat_group_meeting_id_name",
+                    "unique_gender_name",
+                    "unique_meeting_logo_projector_header_id",
+                    "unique_list_of_speakers_content_object_id_motion_block_id",
+                ]:
+                    row = curs.execute(f"""
+                        SELECT
+                            is_deferrable,
+                            initially_deferred
+                        FROM information_schema.table_constraints
+                        WHERE constraint_name = '{constraint}';""").fetchone()
+                    assert row == {"is_deferrable": "YES", "initially_deferred": "NO"}
+
+                # Check primary key recreated correctly
                 row = curs.execute("""
                         SELECT
                             split_part(split_part(indexdef, '(', 2), ')', 1 ) as on_columns
@@ -211,15 +232,13 @@ class TestMigration103(BaseMigrationTestCase):
                     """).fetchone()
                 assert row == {"on_columns": "chat_group_id, group_id"}
 
+                # Check indexes recreated correctly
                 for index in indexes_to_create:
                     self.assert_index_exists(curs, index)
-                    if constraint == "pk_nm_chat_group_read_group_ids_group_t":
-                        query = f"""
+                    row = curs.execute(f"""
                             SELECT
                                 split_part(split_part(indexdef, '(', 2), ')', 1 ) as on_columns
                             FROM pg_indexes
                             WHERE indexname = '{index}';
-                        """
-                    row = curs.execute(query).fetchone()
+                        """).fetchone()
                     assert row == {"on_columns": index.split("_t_")[1]}
-        # TODO: also check deferrable

@@ -114,13 +114,14 @@ class Migration(BaseMigration):
                 if missing := {
                     i: i_def
                     for i, i_def in indexes.items()
-                    if i not in database_indexes.get(table_name, {})
+                    if i_def["contype"] == "u"
+                    or i not in database_indexes.get(table_name, {})
                 }:
                     create[table_name] = missing
                 if extra := {
-                    i: i_def
-                    for i, i_def in database_indexes.get(table_name, {}).items()
-                    if i not in indexes
+                    i: contype
+                    for i, contype in database_indexes.get(table_name, {}).items()
+                    if contype == "u" or i not in indexes
                 }:
                     drop[table_name] = extra
         for table_name in set(database_indexes.keys()) - set(schema_indexes.keys()):
@@ -142,7 +143,7 @@ class Migration(BaseMigration):
                 if attributes["contype"] == "u":
                     strict = " NULLS NOT DISTINCT" if attributes.get("strict") else ""
                     curs.execute(
-                        f"ALTER TABLE {table_name} ADD CONSTRAINT {name} UNIQUE{strict} ({attributes['fields']});"
+                        f"ALTER TABLE {table_name} ADD CONSTRAINT {name} UNIQUE{strict} ({attributes['fields']}) DEFERRABLE;"
                     )
                 elif attributes["contype"] == "p":
                     curs.execute(
