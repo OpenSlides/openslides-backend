@@ -346,12 +346,39 @@ class BaseMigrationTestCase(TestCase):
         )
         if enum_name:
             assert col_data[0]["udt_name"] == enum_name
+        self.assert_constraint_existance(
+            curs,
+            table_name,
+            exists=bool(fk_to_table_name),
+            constraint_name_condition=self.get_find_fk_constraint_name_condition(
+                field_data
+            ),
+            constraint_type="FOREIGN KEY",
+        )
+
+    def assert_constraint_existance(
+        self,
+        curs: Cursor[DictRow],
+        table_name: str,
+        constraint_name: str | None = None,
+        exists: bool = True,
+        constraint_type: str | None = None,
+        constraint_name_condition: str | None = None,
+    ) -> None:
+        if not constraint_name_condition:
+            if not constraint_name:
+                raise BadCodingException(
+                    "assert_constraint_existance needs a constraint_name"
+                )
+            constraint_name_condition = f"constraint_name='{constraint_name}'"
+        if constraint_type:
+            constraint_name_condition += f" AND constraint_type='{constraint_type}'"
         assert cast(
             dict[str, Any],
             curs.execute(
-                f"SELECT COUNT(1) AS c FROM information_schema.table_constraints WHERE table_name='{table_name}' AND {self.get_find_fk_constraint_name_condition(field_data)} AND constraint_type='FOREIGN KEY';"
+                f"SELECT COUNT(1) AS c FROM information_schema.table_constraints WHERE table_name='{table_name}' AND {constraint_name_condition};"
             ).fetchone(),
-        )["c"] == (1 if fk_to_table_name else 0)
+        )["c"] == (1 if exists else 0)
 
     def assert_view_exists(self, curs: Cursor[DictRow], view_name: str) -> None:
         assert (

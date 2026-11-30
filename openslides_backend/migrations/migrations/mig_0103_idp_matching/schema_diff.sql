@@ -45,7 +45,8 @@ CREATE TABLE idm_mapping_t (
     allow_update boolean,
     override_default boolean,
     mapper_id integer
-        CONSTRAINT required_idm_mapping_mapper_id NOT NULL
+        CONSTRAINT required_idm_mapping_mapper_id NOT NULL,
+    CONSTRAINT unique_idm_mapping_mapper_id_os_field UNIQUE (mapper_id, os_field)
 );
 
 
