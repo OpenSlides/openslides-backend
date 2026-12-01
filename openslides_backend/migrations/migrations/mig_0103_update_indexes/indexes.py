@@ -1,5 +1,16 @@
 from typing import Any
 
+"""
+Indexes per table that existed in the relational schema at the time this migration was created.
+Each index is a dictionary consisting of index name and data needed for creating it.
+
+3 types of indexes can be differentiated by the value in contype.
+It matches the value in pg_constraint.contype for this index and defines the type of the constraint:
+    - u - unique constraint
+    - p - primary key
+    - None - not a constraint, is a regular index
+"""
+
 schema_indexes: dict[str, dict[str, Any]] = {
     "agenda_item_t": {
         "unique_agenda_item_content_object_id_motion_id": {
