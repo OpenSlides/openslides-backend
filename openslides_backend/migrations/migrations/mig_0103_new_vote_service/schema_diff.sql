@@ -64,6 +64,21 @@ ALTER TABLE meeting_t RENAME COLUMN motion_poll_projection_max_columns TO poll_p
 ALTER TABLE poll_t RENAME COLUMN is_pseudoanonymized TO anonymized;
 DROP VIEW "projector";
 ALTER TABLE projector_t RENAME COLUMN used_as_default_projector_for_poll_in_meeting_id TO used_as_default_projector_for_topic_poll_in_meeting_id;
+ALTER INDEX idx_projector_t_used_as_default_projector_for_poll_in_me446bdba RENAME TO idx_projector_t_used_as_default_projector_for_topic_pollb4f5002;
+ALTER TABLE projector_t RENAME CONSTRAINT fk_projector_t_used_as_default_projector_for_poll_in_mee417a148 TO fk_projector_t_used_as_default_projector_for_topic_poll_b2f5888;
+DROP TRIGGER tr_log_projector_used_as_default_projector_for_poll_in_m4a22220 ON projector_t RENAME TO tr_log_projector_used_as_default_projector_for_topic_polbd5c6c8;
+DROP TRIGGER tr_log_projector_used_as_default_projector_for_poll_in_m4a22220 ON projector_t;
+DROP TRIGGER tr_i_not_null_meeting_default_projector_poll_ids ON meeting_t;
+DROP TRIGGER tr_ud_not_null_meeting_default_projector_poll_ids ON projector_t;
+
+CREATE CONSTRAINT TRIGGER tr_i_not_null_meeting_default_projector_topic_poll_ids AFTER INSERT ON meeting_t INITIALLY DEFERRED
+FOR EACH ROW EXECUTE FUNCTION check_not_null_for_1_n('meeting_t', 'default_projector_topic_poll_ids', 'projector_t', 'used_as_default_projector_for_topic_poll_in_meeting_id');
+
+CREATE CONSTRAINT TRIGGER tr_ud_not_null_meeting_default_projector_topic_poll_ids AFTER UPDATE OF used_as_default_projector_for_topic_poll_in_meeting_id OR DELETE ON projector_t INITIALLY DEFERRED
+FOR EACH ROW EXECUTE FUNCTION check_not_null_for_1_n('meeting_t', 'default_projector_topic_poll_ids', 'projector_t', 'used_as_default_projector_for_topic_poll_in_meeting_id');
+
+CREATE TRIGGER tr_log_projector_used_as_default_projector_for_topic_polbd5c6c8 AFTER INSERT OR UPDATE OF used_as_default_projector_for_topic_poll_in_meeting_id OR DELETE ON projector_t
+FOR EACH ROW EXECUTE FUNCTION log_modified_related_models('meeting', 'used_as_default_projector_for_topic_poll_in_meeting_id', 'default_projector_topic_poll_ids');
 
 -- ADD SECTION --
 CREATE TYPE enum_required_majority AS ENUM ('no_majority', 'two_third_majority', 'absolute_majority');
@@ -296,6 +311,7 @@ CREATE INDEX idx_meeting_poll_setting_t_meeting_id ON meeting_poll_setting_t (me
 -- definition trigger prevent_updates for meeting_poll_setting.meeting_id
 CREATE TRIGGER tr_constant_meeting_poll_setting_meeting_id BEFORE UPDATE OF meeting_id ON meeting_poll_setting_t
 FOR EACH ROW EXECUTE FUNCTION prevent_updates('meeting_poll_setting', 'meeting_id');
+-- notify trigger for meeting_poll_setting_t.meeting_id
 CREATE TRIGGER tr_log_meeting_poll_setting_meeting_id AFTER INSERT OR UPDATE OF meeting_id OR DELETE ON meeting_poll_setting_t
 FOR EACH ROW EXECUTE FUNCTION log_modified_related_models('meeting', 'meeting_id', 'poll_setting_ids');
 -- notify triggers for meeting_poll_setting_t fields
@@ -317,6 +333,7 @@ FOR EACH ROW EXECUTE FUNCTION prevent_updates('poll_ballot', 'weight');
 -- definition trigger prevent_updates for poll_ballot.poll_id
 CREATE TRIGGER tr_constant_poll_ballot_poll_id BEFORE UPDATE OF poll_id ON poll_ballot_t
 FOR EACH ROW EXECUTE FUNCTION prevent_updates('poll_ballot', 'poll_id');
+-- notify trigger for poll_ballot_t.poll_id
 CREATE TRIGGER tr_log_poll_ballot_poll_id AFTER INSERT OR UPDATE OF poll_id OR DELETE ON poll_ballot_t
 FOR EACH ROW EXECUTE FUNCTION log_modified_related_models('poll', 'poll_id', 'ballot_ids');
 
@@ -325,6 +342,7 @@ FOR EACH ROW EXECUTE FUNCTION check_equals('poll_ballot', 'poll_ballot_user', 'p
 CREATE CONSTRAINT TRIGGER equal_poll_id_on_poll_ballot_user_poll_ballot_id AFTER INSERT ON poll_ballot_user_t INITIALLY DEFERRED
 FOR EACH ROW EXECUTE FUNCTION check_equals('poll_ballot', 'poll_ballot_user', 'poll_ballot_user_id', 'poll_id', TRUE);
 
+-- notify trigger for poll_ballot_t.poll_ballot_user_id
 CREATE TRIGGER tr_log_poll_ballot_poll_ballot_user_id AFTER INSERT OR UPDATE OF poll_ballot_user_id OR DELETE ON poll_ballot_t
 FOR EACH ROW EXECUTE FUNCTION log_modified_related_models('poll_ballot_user', 'poll_ballot_user_id', 'poll_ballot_id');
 -- notify triggers for poll_ballot_t fields
@@ -344,10 +362,13 @@ CREATE INDEX idx_poll_ballot_user_t_represented_meeting_user_id ON poll_ballot_u
 -- definition trigger prevent_updates for poll_ballot_user.poll_id
 CREATE TRIGGER tr_constant_poll_ballot_user_poll_id BEFORE UPDATE OF poll_id ON poll_ballot_user_t
 FOR EACH ROW EXECUTE FUNCTION prevent_updates('poll_ballot_user', 'poll_id');
+-- notify trigger for poll_ballot_user_t.poll_id
 CREATE TRIGGER tr_log_poll_ballot_user_poll_id AFTER INSERT OR UPDATE OF poll_id OR DELETE ON poll_ballot_user_t
 FOR EACH ROW EXECUTE FUNCTION log_modified_related_models('poll', 'poll_id', 'ballot_user_ids');
+-- notify trigger for poll_ballot_user_t.acting_meeting_user_id
 CREATE TRIGGER tr_log_poll_ballot_user_acting_meeting_user_id AFTER INSERT OR UPDATE OF acting_meeting_user_id OR DELETE ON poll_ballot_user_t
 FOR EACH ROW EXECUTE FUNCTION log_modified_related_models('meeting_user', 'acting_meeting_user_id', 'acting_ballot_ids');
+-- notify trigger for poll_ballot_user_t.represented_meeting_user_id
 CREATE TRIGGER tr_log_poll_ballot_user_represented_meeting_user_id AFTER INSERT OR UPDATE OF represented_meeting_user_id OR DELETE ON poll_ballot_user_t
 FOR EACH ROW EXECUTE FUNCTION log_modified_related_models('meeting_user', 'represented_meeting_user_id', 'represented_ballot_ids');
 -- notify triggers for poll_ballot_user_t fields
@@ -426,8 +447,10 @@ CREATE INDEX idx_poll_entitled_user_t_poll_id ON poll_entitled_user_t (poll_id);
 ALTER TABLE poll_entitled_user_t ADD CONSTRAINT fk_poll_entitled_user_t_meeting_user_id_meeting_user_t_id FOREIGN KEY(meeting_user_id) REFERENCES meeting_user_t(id) INITIALLY DEFERRED;
 CREATE INDEX idx_poll_entitled_user_t_meeting_user_id ON poll_entitled_user_t (meeting_user_id);
 
+-- notify trigger for poll_entitled_user_t.poll_id
 CREATE TRIGGER tr_log_poll_entitled_user_poll_id AFTER INSERT OR UPDATE OF poll_id OR DELETE ON poll_entitled_user_t
 FOR EACH ROW EXECUTE FUNCTION log_modified_related_models('poll', 'poll_id', 'entitled_user_ids');
+-- notify trigger for poll_entitled_user_t.meeting_user_id
 CREATE TRIGGER tr_log_poll_entitled_user_meeting_user_id AFTER INSERT OR UPDATE OF meeting_user_id OR DELETE ON poll_entitled_user_t
 FOR EACH ROW EXECUTE FUNCTION log_modified_related_models('meeting_user', 'meeting_user_id', 'poll_entitled_user_ids');
 -- notify triggers for poll_entitled_user_t fields
@@ -443,12 +466,15 @@ CREATE INDEX idx_poll_option_t_content_object_id_meeting_user_id ON poll_option_
 ALTER TABLE poll_option_t ADD CONSTRAINT fk_poll_option_t_content_object_id_user_id_user_t_id FOREIGN KEY(content_object_id_user_id) REFERENCES user_t(id) INITIALLY DEFERRED;
 CREATE INDEX idx_poll_option_t_content_object_id_user_id ON poll_option_t (content_object_id_user_id);
 
+-- notify trigger for poll_option_t.poll_id
 CREATE TRIGGER tr_log_poll_option_poll_id AFTER INSERT OR UPDATE OF poll_id OR DELETE ON poll_option_t
 FOR EACH ROW EXECUTE FUNCTION log_modified_related_models('poll', 'poll_id', 'option_ids');
 
+-- notify trigger for poll_option_t.content_object_id_meeting_user_id
 CREATE TRIGGER tr_log_meeting_user_content_object_id_meeting_user_id AFTER INSERT OR UPDATE OF content_object_id_meeting_user_id OR DELETE ON poll_option_t
 FOR EACH ROW EXECUTE FUNCTION log_modified_related_models('meeting_user','content_object_id_meeting_user_id','poll_option_ids');
 
+-- notify trigger for poll_option_t.content_object_id_user_id
 CREATE TRIGGER tr_log_user_content_object_id_user_id AFTER INSERT OR UPDATE OF content_object_id_user_id OR DELETE ON poll_option_t
 FOR EACH ROW EXECUTE FUNCTION log_modified_related_models('user','content_object_id_user_id','poll_option_ids');
 -- notify triggers for poll_option_t fields
@@ -478,26 +504,29 @@ CREATE CONSTRAINT TRIGGER equal_meeting_id_on_group_used_in_meeting_poll_setting
 FOR EACH ROW EXECUTE FUNCTION check_equals_multi('nm_group_uimpsi_meeting_poll_setting_t', 'group_id', 'group', 'meeting_poll_setting_id', 'meeting_poll_setting', 'meeting_id', 'used_in_meeting_poll_setting_ids');
 CREATE CONSTRAINT TRIGGER equal_meeting_id_on_meeting_poll_setting_group_ids AFTER INSERT ON meeting_poll_setting_t INITIALLY DEFERRED
 FOR EACH ROW EXECUTE FUNCTION check_equals_multi('nm_group_uimpsi_meeting_poll_setting_t', 'meeting_poll_setting_id', 'meeting_poll_setting', 'group_id', 'group', 'meeting_id', 'group_ids');
-CREATE CONSTRAINT TRIGGER equal_meeting_id_on_group_used_in_meeting_poll_setting07fe571 AFTER INSERT ON nm_group_uimpsi_meeting_poll_setting_t INITIALLY DEFERRED
+CREATE CONSTRAINT TRIGGER equal_meeting_id_on_group_used_in_meeting_poll_setting_i19e9c4e AFTER INSERT ON nm_group_uimpsi_meeting_poll_setting_t INITIALLY DEFERRED
 FOR EACH ROW EXECUTE FUNCTION check_equals_intermediate('group_id', 'group', 'meeting_poll_setting_id', 'meeting_poll_setting', 'meeting_id', 'used_in_meeting_poll_setting_ids');
 
 
 
 -- notify triggers for group.used_in_meeting_poll_setting_ids and meeting_poll_setting.group_ids
-CREATE TRIGGER tr_log_nm_group_uimpsi_meeting_poll_setting_t AFTER INSERT OR UPDATE OR DELETE ON nm_group_uimpsi_meeting_poll_setting_t
+CREATE TRIGGER tr_log_nm_group_uimpsi_meeting_poll_setting AFTER INSERT OR UPDATE OR DELETE ON nm_group_uimpsi_meeting_poll_setting_t
 FOR EACH ROW EXECUTE FUNCTION log_modified_related_models('group','group_id','used_in_meeting_poll_setting_ids','meeting_poll_setting','meeting_poll_setting_id','group_ids');
 CREATE CONSTRAINT TRIGGER notify_transaction_end AFTER INSERT OR UPDATE OR DELETE ON nm_group_uimpsi_meeting_poll_setting_t
 DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION notify_transaction_end();
 ALTER TABLE meeting_t ADD CONSTRAINT fk_meeting_t_assignment_poll_config_id_meeting_poll_sett903ddfc FOREIGN KEY(assignment_poll_config_id) REFERENCES meeting_poll_setting_t(id) INITIALLY DEFERRED;
 CREATE INDEX idx_meeting_t_assignment_poll_config_id ON meeting_t (assignment_poll_config_id);
+-- notify trigger for meeting_t.assignment_poll_config_id
 CREATE TRIGGER tr_log_meeting_assignment_poll_config_id AFTER INSERT OR UPDATE OF assignment_poll_config_id OR DELETE ON meeting_t
 FOR EACH ROW EXECUTE FUNCTION log_modified_related_models('meeting_poll_setting', 'assignment_poll_config_id', 'used_as_assignment_poll_config_in_meeting_id');
 ALTER TABLE meeting_t ADD CONSTRAINT fk_meeting_t_motion_poll_config_id_meeting_poll_setting_t_id FOREIGN KEY(motion_poll_config_id) REFERENCES meeting_poll_setting_t(id) INITIALLY DEFERRED;
 CREATE INDEX idx_meeting_t_motion_poll_config_id ON meeting_t (motion_poll_config_id);
+-- notify trigger for meeting_t.motion_poll_config_id
 CREATE TRIGGER tr_log_meeting_motion_poll_config_id AFTER INSERT OR UPDATE OF motion_poll_config_id OR DELETE ON meeting_t
 FOR EACH ROW EXECUTE FUNCTION log_modified_related_models('meeting_poll_setting', 'motion_poll_config_id', 'used_as_motion_poll_config_in_meeting_id');
 ALTER TABLE meeting_t ADD CONSTRAINT fk_meeting_t_topic_poll_config_id_meeting_poll_setting_t_id FOREIGN KEY(topic_poll_config_id) REFERENCES meeting_poll_setting_t(id) INITIALLY DEFERRED;
 CREATE INDEX idx_meeting_t_topic_poll_config_id ON meeting_t (topic_poll_config_id);
+-- notify trigger for meeting_t.topic_poll_config_id
 CREATE TRIGGER tr_log_meeting_topic_poll_config_id AFTER INSERT OR UPDATE OF topic_poll_config_id OR DELETE ON meeting_t
 FOR EACH ROW EXECUTE FUNCTION log_modified_related_models('meeting_poll_setting', 'topic_poll_config_id', 'used_as_topic_poll_config_in_meeting_id');
 
@@ -521,13 +550,13 @@ CREATE CONSTRAINT TRIGGER equal_meeting_id_on_meeting_user_vote_delegated_to_ids
 FOR EACH ROW EXECUTE FUNCTION check_equals_multi('nm_meeting_user_vote_delegated_to_ids_meeting_user_t', 'vote_delegations_from_id', 'meeting_user', 'vote_delegated_to_id', 'meeting_user', 'meeting_id', 'vote_delegated_to_ids');
 CREATE CONSTRAINT TRIGGER equal_meeting_id_on_meeting_user_vote_delegations_from_ids AFTER INSERT ON meeting_user_t INITIALLY DEFERRED
 FOR EACH ROW EXECUTE FUNCTION check_equals_multi('nm_meeting_user_vote_delegated_to_ids_meeting_user_t', 'vote_delegated_to_id', 'meeting_user', 'vote_delegations_from_id', 'meeting_user', 'meeting_id', 'vote_delegations_from_ids');
-CREATE CONSTRAINT TRIGGER equal_meeting_id_on_meeting_user_vote_delegated_to_ids68aada4 AFTER INSERT ON nm_meeting_user_vote_delegated_to_ids_meeting_user_t INITIALLY DEFERRED
+CREATE CONSTRAINT TRIGGER equal_meeting_id_on_meeting_user_vote_delegated_to_ids_i292762e AFTER INSERT ON nm_meeting_user_vote_delegated_to_ids_meeting_user_t INITIALLY DEFERRED
 FOR EACH ROW EXECUTE FUNCTION check_equals_intermediate('vote_delegations_from_id', 'meeting_user', 'vote_delegated_to_id', 'meeting_user', 'meeting_id', 'vote_delegated_to_ids');
 
 
 
 -- notify triggers for meeting_user.vote_delegated_to_ids and meeting_user.vote_delegations_from_ids
-CREATE TRIGGER tr_log_nm_meeting_user_vote_delegated_to_ids_meeting_user_t AFTER INSERT OR UPDATE OR DELETE ON nm_meeting_user_vote_delegated_to_ids_meeting_user_t
+CREATE TRIGGER tr_log_nm_meeting_user_vote_delegated_to_ids_meeting_user AFTER INSERT OR UPDATE OR DELETE ON nm_meeting_user_vote_delegated_to_ids_meeting_user_t
 FOR EACH ROW EXECUTE FUNCTION log_modified_related_models('meeting_user','vote_delegations_from_id','vote_delegated_to_ids','meeting_user','vote_delegated_to_id','vote_delegations_from_ids');
 CREATE CONSTRAINT TRIGGER notify_transaction_end AFTER INSERT OR UPDATE OR DELETE ON nm_meeting_user_vote_delegated_to_ids_meeting_user_t
 DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION notify_transaction_end();
@@ -542,18 +571,23 @@ CREATE INDEX idx_poll_t_config_id_poll_config_rating_approval_id ON poll_t (conf
 ALTER TABLE poll_t ADD CONSTRAINT fk_poll_t_config_id_poll_config_stv_scottish_id_poll_con0ff7fb4 FOREIGN KEY(config_id_poll_config_stv_scottish_id) REFERENCES poll_config_stv_scottish_t(id) INITIALLY DEFERRED;
 CREATE INDEX idx_poll_t_config_id_poll_config_stv_scottish_id ON poll_t (config_id_poll_config_stv_scottish_id);
 
+-- notify trigger for poll_t.config_id_poll_config_approval_id
 CREATE TRIGGER tr_log_poll_config_approval_config_id_poll_config_approval_id AFTER INSERT OR UPDATE OF config_id_poll_config_approval_id OR DELETE ON poll_t
 FOR EACH ROW EXECUTE FUNCTION log_modified_related_models('poll_config_approval','config_id_poll_config_approval_id','poll_id');
 
+-- notify trigger for poll_t.config_id_poll_config_selection_id
 CREATE TRIGGER tr_log_poll_config_selection_config_id_poll_config_selection_id AFTER INSERT OR UPDATE OF config_id_poll_config_selection_id OR DELETE ON poll_t
 FOR EACH ROW EXECUTE FUNCTION log_modified_related_models('poll_config_selection','config_id_poll_config_selection_id','poll_id');
 
+-- notify trigger for poll_t.config_id_poll_config_rating_score_id
 CREATE TRIGGER tr_log_poll_config_rating_score_config_id_poll_config_raf40fad3 AFTER INSERT OR UPDATE OF config_id_poll_config_rating_score_id OR DELETE ON poll_t
 FOR EACH ROW EXECUTE FUNCTION log_modified_related_models('poll_config_rating_score','config_id_poll_config_rating_score_id','poll_id');
 
+-- notify trigger for poll_t.config_id_poll_config_rating_approval_id
 CREATE TRIGGER tr_log_poll_config_rating_approval_config_id_poll_config405bbee AFTER INSERT OR UPDATE OF config_id_poll_config_rating_approval_id OR DELETE ON poll_t
 FOR EACH ROW EXECUTE FUNCTION log_modified_related_models('poll_config_rating_approval','config_id_poll_config_rating_approval_id','poll_id');
 
+-- notify trigger for poll_t.config_id_poll_config_stv_scottish_id
 CREATE TRIGGER tr_log_poll_config_stv_scottish_config_id_poll_config_st0701463 AFTER INSERT OR UPDATE OF config_id_poll_config_stv_scottish_id OR DELETE ON poll_t
 FOR EACH ROW EXECUTE FUNCTION log_modified_related_models('poll_config_stv_scottish','config_id_poll_config_stv_scottish_id','poll_id');
 comment on column poll_t.result is 'Calculated result. The format depends on the value in poll/method. Can be manually set when visibility is set to manually.';
@@ -561,10 +595,6 @@ comment on column poll_t.published is 'If true, users can see the result.';
 comment on column poll_t.allow_empty is 'If true, the vote service accepts empty ballots.';
 comment on column poll_t.allow_invalid is 'If true, the vote service does not validate. This is always the case for secret polls.';
 comment on column poll_t.allow_vote_split is 'If true, users can split there vote.';
--- ALTER TABLE projector_t ADD CONSTRAINT fk_projector_t_used_as_default_projector_for_topic_poll_b2f5888 FOREIGN KEY(used_as_default_projector_for_topic_poll_in_meeting_id) REFERENCES meeting_t(id) INITIALLY DEFERRED;
--- CREATE INDEX idx_projector_t_used_as_default_projector_for_topic_pollb4f5002 ON projector_t (used_as_default_projector_for_topic_poll_in_meeting_id);
--- CREATE TRIGGER tr_log_projector_used_as_default_projector_for_topic_p9aaf88b AFTER INSERT OR UPDATE OF used_as_default_projector_for_topic_poll_in_meeting_id OR DELETE ON projector_t
--- FOR EACH ROW EXECUTE FUNCTION log_modified_related_models('meeting', 'used_as_default_projector_for_topic_poll_in_meeting_id', 'default_projector_topic_poll_ids');
 
 -- EDIT SECTION --
 ALTER TABLE history_entry_t DROP CONSTRAINT valid_history_entry_model_id_part1;
@@ -575,6 +605,8 @@ ALTER TABLE history_entry_t
 ALTER TABLE history_entry_t ADD CONSTRAINT fk_history_entry_t_model_id_topic_id_topic_t_id FOREIGN KEY(model_id_topic_id) REFERENCES topic_t(id) INITIALLY DEFERRED;
 CREATE INDEX idx_history_entry_t_model_id_topic_id ON history_entry_t (model_id_topic_id);
 
+
+-- notify trigger for history_entry_t.model_id_topic_id
 CREATE TRIGGER tr_log_topic_model_id_topic_id AFTER INSERT OR UPDATE OF model_id_topic_id OR DELETE ON history_entry_t
 FOR EACH ROW EXECUTE FUNCTION log_modified_related_models('topic','model_id_topic_id','history_entry_ids');
 

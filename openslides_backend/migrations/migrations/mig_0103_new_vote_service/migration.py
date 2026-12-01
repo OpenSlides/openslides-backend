@@ -45,6 +45,7 @@ class Migration(DiffMixin, BaseMigration):
             "meeting": {
                 "motion_poll_projection_name_order_first": "poll_projection_name_order_first",
                 "motion_poll_projection_max_columns": "poll_projection_max_columns",
+                "default_projector_poll_ids": "default_projector_topic_poll_ids",
             },
             "poll": {"is_pseudoanonymized": "anonymized"},
         },

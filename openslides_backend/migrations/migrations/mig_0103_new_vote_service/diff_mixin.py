@@ -4,18 +4,17 @@
 
 class DiffMixin:
     typed_migration_tables = {
-        "group": ([], {"permissions": "varchar(256)[]"}),
         "meeting": (
             [
                 "assignment_poll_default_group_ids",
                 "motion_poll_default_group_ids",
                 "topic_poll_default_group_ids",
-                "assignment_poll_default_type",
-                "motion_poll_default_type",
-                "poll_default_type",
                 "assignment_poll_default_method",
                 "motion_poll_default_method",
                 "poll_default_method",
+                "assignment_poll_default_type",
+                "motion_poll_default_type",
+                "poll_default_type",
                 "assignment_poll_sort_poll_result_by_votes",
                 "assignment_poll_enable_max_votes_per_option",
                 "poll_sort_poll_result_by_votes",
@@ -27,10 +26,7 @@ class DiffMixin:
                 "poll_default_onehundred_percent_base": "varchar(256)",
             },
         ),
-        "meeting_user": (
-            ["vote_delegated_to_id", "user_id", "meeting_id"],
-            {},
-        ),
+        "meeting_user": (["user_id", "meeting_id", "vote_delegated_to_id"], {}),
         "option": (
             [
                 "yes",
@@ -40,7 +36,6 @@ class DiffMixin:
                 "content_object_id",
                 "poll_id",
                 "used_as_global_option_in_poll_id",
-                "vote_ids",
                 "weight",
             ],
             {},
@@ -61,10 +56,10 @@ class DiffMixin:
                 "is_pseudoanonymized",
             ],
             {
-                "type": "varchar(256)",
                 "onehundred_percent_base": "varchar(256)",
                 "pollmethod": "varchar(256)",
                 "state": "varchar(256)",
+                "type": "varchar(256)",
             },
         ),
         "poll_candidate": (["poll_candidate_list_id", "user_id", "weight"], {}),
