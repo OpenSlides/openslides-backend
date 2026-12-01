@@ -44,7 +44,7 @@ class OrganizationUpdate(
         "restrict_editing_same_level_committee_admins",
         "restrict_edit_forward_committees",
         "idm_identity_key",
-        "idm_organization_managment_key",
+        "idm_organization_management_key",
         "idm_committee_management_key",
         "saml_login_button_text",
         "saml_attr_mapping",

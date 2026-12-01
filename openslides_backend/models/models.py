@@ -2288,7 +2288,7 @@ class Organization(Model):
             "description": "Attribute in the idm data that identifies the user. Used to match against committees identity_key to determine membership."
         }
     )
-    idm_organization_managment_key = fields.CharField(
+    idm_organization_management_key = fields.CharField(
         constraints={
             "description": "String attribute in the idm data that identifies the users organization management level. Accepted values are 'can_manage_organization' and 'can_manage_users'. All other values, including 'superadmin', are not accepted."
         }

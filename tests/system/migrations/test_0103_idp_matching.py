@@ -56,7 +56,7 @@ class TestMigration103(BaseMigrationTestCase):
                 self.assert_field_exists(
                     curs,
                     "organization_t",
-                    "idm_organization_managment_key",
+                    "idm_organization_management_key",
                     "character varying",
                     max_len=256,
                 )

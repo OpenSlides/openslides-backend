@@ -456,7 +456,7 @@ class OrganizationUpdateActionTest(BaseActionTestCase):
             {
                 "id": 1,
                 "idm_identity_key": "T'is",
-                "idm_organization_managment_key": "but",
+                "idm_organization_management_key": "but",
                 "idm_committee_management_key": "a scratch!",
             },
         )
@@ -465,7 +465,7 @@ class OrganizationUpdateActionTest(BaseActionTestCase):
             ONE_ORGANIZATION_FQID,
             {
                 "idm_identity_key": "T'is",
-                "idm_organization_managment_key": "but",
+                "idm_organization_management_key": "but",
                 "idm_committee_management_key": "a scratch!",
             },
         )
