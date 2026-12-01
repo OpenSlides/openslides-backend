@@ -2,6 +2,9 @@ from collections import defaultdict
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
+from meta.dev.src.generate_sql_schema import Helper
+from meta.dev.src.helper_get_names import HelperGetNames
+
 from ....models.models import Motion, MotionCategory
 from ....permissions.permissions import Permissions
 from ....services.database.commands import GetManyRequest
@@ -194,3 +197,12 @@ class MotionCategoryNumberMotions(UpdateAction):
             )
             number = f"{prefix}{blank}{number_value_str}"
         return number, number_value_map[motion_id]
+
+    def get_defer_constraints(self) -> list[str] | None:
+        assert "meeting_id, number" in self.model.unique_together_fields
+        return [
+            HelperGetNames.get_unique_constraint_name(
+                self.model.collection,
+                Helper.split_unique_together_fields("meeting_id, number"),
+            )
+        ]
