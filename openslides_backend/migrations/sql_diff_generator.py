@@ -128,7 +128,11 @@ def main() -> int:
 
     sql += "\n-- VIEWS UPDATE SECTION --\n"
     view_sql = "".join(
-        AlterSchemaHelper.get_drop_view_statement(collection_name)
+        (
+            AlterSchemaHelper.get_drop_view_statement(collection_name)
+            if collection_name in PREV_MODELS
+            else ""
+        )
         + CURR_CODE_BLOCKS["view_sql"][collection_name]
         for collection_name in sorted(alter_views)
     )
@@ -509,6 +513,14 @@ class EqualFieldsHelper:
     ) -> list[tuple[Collection, TriggerName]]:
         to_drop = []
         for equal_field in sorted(equal_fields):
+            is_own_side_dropped, is_foreign_side_dropped = (
+                EqualFieldsHelper.calculate_triggers_dropped_recursively(
+                    own_table_field, foreign_table_field
+                )
+            )
+            if is_own_side_dropped and is_foreign_side_dropped:
+                continue
+
             if is_generic_relation:
                 generic_plain_field_name = HelperGetNames.get_generic_plain_field_name(
                     own_table_field.column,
@@ -530,8 +542,10 @@ class EqualFieldsHelper:
                     foreign_table_field.table,
                 )
             )
-            to_drop.append((own_table, own_trigger_name))
-            if foreign_trigger_name:
+
+            if not is_own_side_dropped:
+                to_drop.append((own_table, own_trigger_name))
+            if not is_foreign_side_dropped and foreign_trigger_name:
                 to_drop.append((foreign_table, foreign_trigger_name))
         return to_drop
 
@@ -544,6 +558,14 @@ class EqualFieldsHelper:
     ) -> list[tuple[Collection, TriggerName]]:
         to_drop = []
         for equal_field in sorted(equal_fields):
+            is_own_side_dropped, is_foreign_side_dropped = (
+                EqualFieldsHelper.calculate_triggers_dropped_recursively(
+                    own_table_field, foreign_table_field
+                )
+            )
+            if is_own_side_dropped and is_foreign_side_dropped:
+                continue
+
             own_table = HelperGetNames.get_table_name(own_table_field.table)
             foreign_table = HelperGetNames.get_table_name(foreign_table_field.table)
             if is_generic_relation:
@@ -565,14 +587,13 @@ class EqualFieldsHelper:
                 foreign_table_field.column,
                 is_generic_list=is_generic_relation,
             )
-            to_drop.extend(
-                [
-                    (own_table, own_trigger_name),
-                    (foreign_table, foreign_trigger_name),
-                ]
-            )
-            table_trigger_tuple = (intermediate_table, intermediate_trigger_name)
+
+            if not is_own_side_dropped:
+                to_drop.append((own_table, own_trigger_name))
+            if not is_foreign_side_dropped and foreign_trigger_name:
+                to_drop.append((foreign_table, foreign_trigger_name))
             if intermediate_table not in RemoveHelper.intermediate_tables_to_remove:
+                table_trigger_tuple = (intermediate_table, intermediate_trigger_name)
                 to_drop.append(table_trigger_tuple)
             else:
                 print(
@@ -580,6 +601,20 @@ class EqualFieldsHelper:
                 )
 
         return to_drop
+
+    @staticmethod
+    def calculate_triggers_dropped_recursively(
+        own_field_def: TableFieldType, foreign_field_def: TableFieldType
+    ) -> tuple[bool, bool]:
+        """
+        Calculates whether the triggers are getting dropped recursively
+        within this migration.
+        """
+        return (
+            own_field_def.table not in CURR_MODELS
+            or own_field_def.column not in CURR_MODELS[own_field_def.table]["fields"],
+            foreign_field_def.table not in CURR_MODELS,
+        )
 
     @staticmethod
     def equal_fields_changed(
@@ -1397,7 +1432,7 @@ class AddHelper:
                     ):
                         intermediate_sql += intermediate
             else:
-                is_view_field = is_sql_field
+                is_view_field = is_sql_field or state != FieldSqlErrorType.FIELD
                 # relation
                 code, error = GenerateCodeBlocks.get_relation_type(
                     collection_name, field_name, field_def, field_type
