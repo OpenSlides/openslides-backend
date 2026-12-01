@@ -4,7 +4,6 @@ from openslides_backend.migrations.migration_helper import MigrationState
 from openslides_backend.services.postgresql.db_connection_handling import (
     get_new_os_conn,
 )
-from openslides_backend.shared.exceptions import BadCodingException
 from tests.system.migrations.base_migration_test import BaseMigrationTestCase
 
 
@@ -163,17 +162,15 @@ class TestMigration103(BaseMigrationTestCase):
                     self.assert_index_exists(curs, index)
                 for index in indexes_to_create:
                     self.assert_index_not_exists(curs, index)
+
         manager = self.create_migration_manager()
-
         intermediate_result = self.make_migration_request(manager)
-        if intermediate_result["status"] == MigrationState.MIGRATION_FAILED:
-            raise BadCodingException(
-                f"Migration failed with message: {intermediate_result['exception']}."
-            )
-        if intermediate_result["status"] != MigrationState.FINALIZED:
-            self.wait_for_migration_thread(self.MAX_WAIT)
-
+        assert (
+            intermediate_result["status"] != MigrationState.MIGRATION_FAILED
+        ), f"Migration failed with message: {intermediate_result['exception']}."
+        self.wait_for_migration_thread(self.MAX_WAIT)
         self.assert_migration_finalized()
+
         with get_new_os_conn() as conn:
             with conn.cursor() as curs:
                 for constraint in constraints_to_drop:
