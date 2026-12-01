@@ -131,16 +131,16 @@ class TestMigration103(BaseMigrationTestCase):
                 for (
                     table,
                     schema_constraint,
-                    corrupted_contraint,
+                    corrupted_constraint,
                     _,
                 ) in schema_and_corrupt_constraints:
                     curs.execute(
                         sql.SQL(
-                            "ALTER TABLE {table} RENAME CONSTRAINT {schema_constraint} TO {corrupted_contraint};"
+                            "ALTER TABLE {table} RENAME CONSTRAINT {schema_constraint} TO {corrupted_constraint};"
                         ).format(
                             table=sql.Identifier(table),
                             schema_constraint=sql.Identifier(schema_constraint),
-                            corrupted_contraint=sql.Identifier(corrupted_contraint),
+                            corrupted_constraint=sql.Identifier(corrupted_constraint),
                         )
                     )
                 curs.execute(
