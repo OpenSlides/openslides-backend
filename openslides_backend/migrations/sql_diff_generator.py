@@ -1295,11 +1295,8 @@ class AddHelper:
                                 collection_name, field_name, value
                             )
                     case "default":
-                        default_value = Helper.get_formatted_default_value(
+                        constraints_sql += Helper.get_inline_default_constraint(
                             collection_name, field_name, value, field_def["type"]
-                        )
-                        constraints_sql += AlterSchemaHelper.get_set_default_statement(
-                            table_name, field_name, default_value
                         )
                     case "description":
                         after_sql += Helper.get_post_view_comment(
@@ -1826,11 +1823,8 @@ class EditHelper:
             type_ = field_def["type"]
             match constraint:
                 case "default":
-                    default = Helper.get_formatted_default_value(
-                        table_name, field_name, field_def_diff["default"], type_
-                    )
                     constraints_sql += AlterSchemaHelper.get_set_default_statement(
-                        table_name, field_name, default
+                        table_name, field_name, field_def_diff["default"], type_
                     )
                 case "required":
                     constraints_sql += EditHelper.handle_required(
