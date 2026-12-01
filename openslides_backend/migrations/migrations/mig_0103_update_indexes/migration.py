@@ -4,8 +4,6 @@ from typing import Any
 from psycopg import Cursor
 from psycopg.rows import DictRow
 
-from meta.dev.src.alter_schema_helper import AlterSchemaHelper
-from meta.dev.src.helper_get_names import HelperGetNames
 from openslides_backend.migrations.base import BaseMigration
 
 from .indexes import schema_indexes
@@ -93,12 +91,7 @@ class Migration(BaseMigration):
             )
             GROUP BY i.tablename;
         """,
-            [
-                [
-                    HelperGetNames.get_table_name(collection)
-                    for collection in Migration.ORIGIN_COLLECTIONS
-                ]
-            ],
+            [[f"{collection}_t" for collection in Migration.ORIGIN_COLLECTIONS]],
         )
         database_indexes = {
             row["tablename"]: row["indexnames"] for row in curs.fetchall()
@@ -131,13 +124,9 @@ class Migration(BaseMigration):
         for table_name, drop_indexes in drop.items():
             for name, contype in drop_indexes.items():
                 if contype in ["u", "p"]:
-                    curs.execute(
-                        AlterSchemaHelper.get_drop_table_constraint_statement(
-                            table_name, name
-                        )
-                    )
+                    curs.execute(f"ALTER TABLE {table_name} DROP CONSTRAINT {name};")
                 else:
-                    curs.execute(AlterSchemaHelper.get_drop_index_statement(name))
+                    curs.execute(f"DROP INDEX {name};")
         for table_name, create_indexes in create.items():
             for name, attributes in create_indexes.items():
                 if attributes["contype"] == "u":
@@ -152,7 +141,5 @@ class Migration(BaseMigration):
                     )
                 else:
                     curs.execute(
-                        AlterSchemaHelper.get_create_index_statement(
-                            table_name, name, attributes["field"]
-                        )
+                        f"CREATE INDEX {name} ON {table_name} ({attributes['field']});"
                     )
