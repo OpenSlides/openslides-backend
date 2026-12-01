@@ -110,7 +110,14 @@ def main() -> None:
         for collection, data in InternalHelper.MODELS.items():
             if collection.startswith("_"):
                 continue
-            model = Model(collection, data["fields"])
+            model = Model(
+                collection,
+                data["fields"],
+                [
+                    *data.get("unique_together", []),
+                    *data.get("unique_together_strict", []),
+                ],
+            )
             dest.write(model.get_code())
 
         if args.check:
@@ -137,11 +144,17 @@ class Model(Node):
     MODEL_TEMPLATE = string.Template(dedent("""
             class ${class_name}(${base_classes}):
                 collection = "${collection}"
-                verbose_name = "${verbose_name}"
+                verbose_name = "${verbose_name}"${unique_together_fields}
             """))
 
-    def __init__(self, collection: str, fields: dict[str, dict[str, Any]]) -> None:
+    def __init__(
+        self,
+        collection: str,
+        fields: dict[str, dict[str, Any]],
+        unique_together_fields: list[str] | None = None,
+    ) -> None:
         self.collection = collection
+        self.unique_together_fields = unique_together_fields
         assert collection
         self.attributes = {}
         for field_name, field in fields.items():
@@ -165,6 +178,11 @@ class Model(Node):
                     "base_classes": ", ".join(cls.__name__ for cls in base_classes),
                     "collection": self.collection,
                     "verbose_name": verbose_name,
+                    "unique_together_fields": (
+                        f"\n    unique_together_fields = {self.unique_together_fields}"
+                        if self.unique_together_fields
+                        else ""
+                    ),
                 }
             )
             + "\n"
