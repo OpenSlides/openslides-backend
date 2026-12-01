@@ -1615,7 +1615,7 @@ class EditHelper:
                             foreign_field.ref_column,
                             skip_idx=(
                                 (
-                                    field_def_new["type"] == "generic_relation"
+                                    field_def_new["type"] == "generic-relation"
                                     and "list" not in foreign_field.field_def["type"]
                                 )
                                 or (
