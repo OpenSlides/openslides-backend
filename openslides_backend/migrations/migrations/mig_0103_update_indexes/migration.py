@@ -124,7 +124,7 @@ class Migration(BaseMigration):
                     if contype == "u" or i not in indexes
                 }:
                     drop[table_name] = extra
-        for table_name in set(database_indexes.keys()) - set(schema_indexes.keys()):
+        for table_name in set(database_indexes) - set(schema_indexes):
             drop[table_name] = database_indexes[table_name]
 
         # Process diff
