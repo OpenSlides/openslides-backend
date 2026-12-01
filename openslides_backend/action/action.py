@@ -105,7 +105,6 @@ class Action(BaseServiceProvider, metaclass=SchemaProvider):
     history_relation_field: str | None = None
     add_self_history_information: bool = False
     own_history_information_first: bool = False
-    defer_constraints: list[str] | None = None
 
     relation_manager: RelationManager
 
