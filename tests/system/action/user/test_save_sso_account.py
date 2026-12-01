@@ -2,6 +2,7 @@ from decimal import Decimal
 
 from psycopg.types.json import Jsonb
 
+from openslides_backend.shared.patterns import fqid_from_collection_and_id
 from tests.system.action.base import BaseActionTestCase
 
 
@@ -491,69 +492,91 @@ class UserSamlAccountBoolean(UserBaseSamlAccount):
 class UserAddToGroup(UserBaseSamlAccount):
     def setUp(self) -> None:
         super().setUp()
-        self.meeting_mappers = [
-            {
-                "name": "works",
-                "external_id": "Landtag",
-                "conditions": [
-                    {"attribute": "member_number", "condition": "LV_.*"},
-                    {
-                        "attribute": "email",
-                        "condition": "[\\w\\.]+@([\\w-]+\\.)+[\\w]{2,4}",
-                    },
-                ],
-                "mappings": {
-                    "comment": {
-                        "attribute": "idp_commentary",
-                        "default": "Vote weight, groups and structure levels set via SSO.",
-                    },
-                    "number": {"attribute": "participant_number"},
-                    "structure_levels": [
-                        {
-                            "attribute": "structure",
-                            "default": "structure1",
-                        }
-                    ],
-                    "groups": [
-                        {
-                            "attribute": "idp_group_attribute",
-                            "default": "not_a_group",
-                        }
-                    ],
-                    "vote_weight": {"attribute": "vw", "default": "1.000000"},
-                    "present": {"attribute": "presence", "default": "True"},
-                },
+        self.mappers = {
+            1: {"group_external_ids": ["Delegates"]},
+            2: {"group_external_ids": ["Admin", "Delegates"]},
+        }
+        self.conditions = {
+            1: {"idm_field": "member_number", "regex": "LV_.*", "mapper_id": 1},
+            2: {
+                "idm_field": "email",
+                "regex": "[\\w\\.]+@([\\w-]+\\.)+[\\w]{2,4}",
+                "mapper_id": 1,
             },
-            {
-                "name": "works_too",
-                "external_id": "Kreistag",
-                "conditions": [{"attribute": "kv_member_number", "condition": "KV_.*"}],
-                "mappings": {
-                    "comment": {
-                        "attribute": "idp_commentary",
-                        "default": "Vote weight, groups and structure levels set via SSO.",
-                    },
-                    "number": {"attribute": "participant_kv_number"},
-                    "structure_levels": [
-                        {
-                            "attribute": "kv_structure",
-                            "default": "structure1",
-                        }
-                    ],
-                    "groups": [
-                        {
-                            "attribute": "kv_group_attribute",
-                            "default": "not_a_group",
-                        }
-                    ],
-                    "vote_weight": {
-                        "attribute": "kv_vw",
-                        "default": "1.0",
-                    },
-                    "present": {"attribute": "kv_presence", "default": "True"},
-                },
+            3: {"idm_field": "kv_member_number", "regex": "KV_.*", "mapper_id": 2},
+        }
+        self.mappings = {
+            1: {
+                "idm_field": "structure",
+                "os_field": "structure_level_ids",
+                "default_value": "structure1",
+                "allow_update": False,
+                "mapper_id": 1,
             },
-        ]
+            2: {
+                "idm_field": "kv_structure",
+                "os_field": "structure_level_ids",
+                "default_value": "structure1",
+                "allow_update": True,
+                "mapper_id": 2,
+            },
+            3: {
+                "idm_field": "vw",
+                "os_field": "vote_weight",
+                "default_value": "1.000000",
+                "allow_update": True,
+                "override_default": True,
+                "mapper_id": 1,
+            },
+            4: {
+                "idm_field": "kv_vw",
+                "os_field": "vote_weight",
+                "default_value": "1.0",
+                "allow_update": True,
+                "override_default": True,
+                "mapper_id": 2,
+            },
+            5: {
+                "idm_field": "participant_number",
+                "os_field": "number",
+                "allow_update": False,
+                "mapper_id": 1,
+            },
+            6: {
+                "idm_field": "participant_kv_number",
+                "os_field": "number",
+                "allow_update": True,
+                "mapper_id": 2,
+            },
+            7: {
+                "idm_field": "idp_commentary",
+                "os_field": "comment",
+                "default_value": "Vote weight, groups and structure levels set via SSO.",
+                "allow_update": True,
+                "mapper_id": 1,
+            },
+            8: {
+                "idm_field": "idp_commentary",
+                "os_field": "comment",
+                "default_value": "Vote weight, groups and structure levels set via SSO.",
+                "allow_update": True,
+                "mapper_id": 2,
+            },
+            9: {
+                "idm_field": "presence",
+                "os_field": "present",
+                "default_value": "True",
+                "allow_update": True,
+                "mapper_id": 1,
+            },
+            10: {
+                "idm_field": "kv_presence",
+                "os_field": "present",
+                "default_value": "True",
+                "allow_update": True,
+                "mapper_id": 2,
+            },
+        }
         self.saml_attr_mapping = {
             "member_number": "member_number",
             "saml_id": "username",
@@ -565,36 +588,66 @@ class UserAddToGroup(UserBaseSamlAccount):
             "pronoun": "pronoun",
             "is_active": "is_active",
             "is_physical_person": "is_person",
-            "meeting_mappers": self.meeting_mappers,
         }
+        # TODO move to set_models
         self.organization = {
+            "idm_identity_key": "idpskeyforcommitteemembership",
             "saml_enabled": True,
             "saml_attr_mapping": Jsonb(self.saml_attr_mapping),
         }
-        self.create_meeting()
-        self.create_meeting(4)
+        self.create_meeting(meeting_data={"enable_idm_matching": True})
+        self.create_meeting(4, meeting_data={"enable_idm_matching": True})
         self.set_models(
             {
                 "organization/1": self.organization,
+                "committee/60": {"identity_key": "42"},
+                "committee/63": {"identity_key": "4223"},
                 "group/1": {"external_id": "Default"},
                 "group/2": {"external_id": "Delegates"},
                 "group/3": {"external_id": "Admin"},
-                "group/4": {"external_id": "Default"},
+                "group/4": {"external_id": "Default4"},
                 "group/5": {"external_id": "Delegates"},
-                "group/6": {"external_id": "Admin"},
+                "group/6": {"external_id": "@min"},
                 "meeting/1": {"external_id": "Landtag", "default_group_id": 1},
                 "meeting/4": {"external_id": "Kreistag", "default_group_id": 4},
                 "user/1": {"saml_id": "admin_saml"},
             }
         )
 
+    def setup_idm_models(self) -> None:
+        self.set_models(
+            {
+                **{
+                    fqid_from_collection_and_id("idm_mapper", id_): model
+                    for id_, model in self.mappers.items()
+                },
+                **{
+                    fqid_from_collection_and_id("idm_mapping", id_): model
+                    for id_, model in self.mappings.items()
+                },
+                **{
+                    fqid_from_collection_and_id("idm_condition", id_): model
+                    for id_, model in self.conditions.items()
+                },
+            }
+        )
+
+    def test_idm_attribute_not_sent(self) -> None:
+        self.setup_idm_models()
+        response = self.request("user.save_sso_account", {"username": "Joe"})
+        self.assert_status_code(response, 400)
+        self.assertIn(
+            "Data for identity management key idpskeyforcommitteemembership not sent by IDP.",
+            response.json["message"],
+        )
+
     def test_create_user_with_multi_membership(self) -> None:
         """
         Shows:
             * generally works for multiple matching mappers on different meetings
-            * if default for 'groups' doesn't resolve, default group of that meeting is used
-            * vote weight accepts integers but no floats
+            * vote weight accepts integers
         """
+        self.setup_idm_models()
         response = self.request(
             "user.save_sso_account",
             {
@@ -602,21 +655,17 @@ class UserAddToGroup(UserBaseSamlAccount):
                 "member_number": "LV_Königholz",
                 "email": "holzi@holz.de",
                 "participant_number": "MG_1254",
-                "idp_group_attribute": "Delegates",
                 "kv_member_number": "KV_Könighols",
                 "kv_email": "hols@holz.de",
                 "participant_kv_number": "MG_1254",
-                "idp_kv_group_attribute": "Delegates",
                 "kv_structure": "structure2",
                 "idp_commentary": "normal data used",
                 "vw": 42,
                 "kv_vw": 13.0,
+                "idpskeyforcommitteemembership": "42231337",
             },
         )
         self.assert_status_code(response, 200)
-        self.app.logger.warning.assert_called_with(  # type: ignore
-            "save_sso_account found no group in meeting 'Kreistag' for ['not_a_group'], but used default_group of meeting"
-        )
         self.assert_model_exists(
             "user/2",
             {
@@ -633,22 +682,22 @@ class UserAddToGroup(UserBaseSamlAccount):
             {
                 "user_id": 2,
                 "meeting_id": 1,
-                "group_ids": [2],
-                "structure_level_ids": [1],
-                "vote_weight": Decimal("42"),
+                "group_ids": [2, 3],
+                "structure_level_ids": [1, 2],
+                "vote_weight": Decimal(42),
                 "number": "MG_1254",
-                "comment": "normal data used",
+                "comment": "normal data used normal data used",
             },
         )
         self.assert_model_exists(
             "meeting_user/2",
             {
                 "user_id": 2,
-                "group_ids": [4],
+                "group_ids": [5],
                 "meeting_id": 4,
-                "comment": "normal data used",
-                "structure_level_ids": [2],
-                "vote_weight": None,
+                "comment": "normal data used normal data used",
+                "structure_level_ids": [3, 4],
+                "vote_weight": Decimal(42),
                 "number": "MG_1254",
             },
         )
@@ -661,28 +710,30 @@ class UserAddToGroup(UserBaseSamlAccount):
         )
         self.assert_model_exists(
             "structure_level/2",
+            {"meeting_user_ids": [1], "name": "structure2"},
+        )
+        self.assert_model_exists(
+            "structure_level/3",
+            {"meeting_user_ids": [2], "name": "structure1"},
+        )
+        self.assert_model_exists(
+            "structure_level/4",
             {"meeting_user_ids": [2], "name": "structure2"},
         )
 
     def test_create_user_with_multi_membership_multi(self) -> None:
         """
         Shows:
-            * group and structure levels can be multiple values in concatenated, comma separated list string for:
+            * structure levels can be multiple values in concatenated, comma separated list string for:
                 * default values
                 * saml datas values
-            * multiple entries in structure level and group lists are respected.
+            * multiple entries in structure level lists are respected.
             * multiple values can be repeated
-            * mappers can share idp data fields
             * vote weight accepts no leading zeros but integer as string
         """
-        self.meeting_mappers[1]["mappings"]["groups"] = [  # type: ignore
-            {
-                "attribute": "use_default",
-                "default": "Default, Delegates, Delegates",
-            },
-            {"attribute": "idp_group_attribute", "default": ""},
-        ]
-        self.set_models({"organization/1": self.organization})
+        self.mappings[1]["idm_field"] = "use_default"
+        self.mappings[1]["default_value"] = "structure3, structure4"
+        self.setup_idm_models()
         response = self.request(
             "user.save_sso_account",
             {
@@ -690,13 +741,12 @@ class UserAddToGroup(UserBaseSamlAccount):
                 "member_number": "LV_Königholz",
                 "email": "holzi@holz.de",
                 "participant_number": "MG_1254",
-                "idp_group_attribute": "Delegates, Admin, Delegates",
                 "kv_member_number": "KV_Könighols",
                 "participant_kv_number": "MG_1254",
-                "idp_kv_group_attribute": "Delegates",
-                "kv_structure": "structure2",
-                "vw": "002",
-                "kv_vw": "2",
+                "kv_structure": "structure2, structure2, structure3",
+                "vw": "2",
+                "kv_vw": "042",
+                "idpskeyforcommitteemembership": "42231337",
             },
         )
         self.assert_status_code(response, 200)
@@ -711,13 +761,18 @@ class UserAddToGroup(UserBaseSamlAccount):
         )
         self.assert_model_exists(
             "meeting_user/1",
-            {"user_id": 2, "group_ids": [2, 3], "meeting_id": 1, "vote_weight": None},
+            {
+                "user_id": 2,
+                "group_ids": [2, 3],
+                "meeting_id": 1,
+                "vote_weight": Decimal("2"),
+            },
         )
         self.assert_model_exists(
             "meeting_user/2",
             {
                 "user_id": 2,
-                "group_ids": [4, 5, 6],
+                "group_ids": [5],
                 "meeting_id": 4,
                 "vote_weight": Decimal("2"),
             },
@@ -727,19 +782,36 @@ class UserAddToGroup(UserBaseSamlAccount):
         )
         self.assert_model_exists(
             "structure_level/1",
-            {"meeting_user_ids": [1], "name": "structure1"},
+            {"meeting_user_ids": [1], "name": "structure2"},
         )
         self.assert_model_exists(
             "structure_level/2",
+            {"meeting_user_ids": [1], "name": "structure3"},
+        )
+        self.assert_model_exists(
+            "structure_level/3",
+            {"meeting_user_ids": [1], "name": "structure4"},
+        )
+        self.assert_model_exists(
+            "structure_level/4",
             {"meeting_user_ids": [2], "name": "structure2"},
+        )
+        self.assert_model_exists(
+            "structure_level/5",
+            {"meeting_user_ids": [2], "name": "structure3"},
+        )
+        self.assert_model_exists(
+            "structure_level/6",
+            {"meeting_user_ids": [2], "name": "structure4"},
         )
 
     def test_create_user_with_multi_membership_not_matching(self) -> None:
         """
         shows:
-        * matching only one mapper -> creating only one meeting user
+        * matching only one committee -> creating only one meeting user
         * using vote weight as decimal string of the shape 0.*
         """
+        self.setup_idm_models()
         response = self.request(
             "user.save_sso_account",
             {
@@ -754,6 +826,7 @@ class UserAddToGroup(UserBaseSamlAccount):
                 "idp_kv_group_attribute": "Delegates",
                 "kv_structure": "structure2",
                 "vw": "0.000001",
+                "idpskeyforcommitteemembership": "42731337",
             },
         )
         self.assert_status_code(response, 200)
@@ -786,9 +859,6 @@ class UserAddToGroup(UserBaseSamlAccount):
         self.assert_model_not_exists("meeting_user/2")
 
     def test_create_user_mapping_no_mapper(self) -> None:
-        del self.saml_attr_mapping["meeting_mappers"]
-        self.organization["saml_attr_mapping"] = Jsonb(self.saml_attr_mapping)
-        self.set_models({"organization/1": self.organization})
         response = self.request(
             "user.save_sso_account",
             {
@@ -803,6 +873,7 @@ class UserAddToGroup(UserBaseSamlAccount):
                 "idp_kv_group_attribute": "Delegates",
                 "kv_structure": "structure2",
                 "kv_presence": "True",
+                "idpskeyforcommitteemembership": "42231337",
             },
         )
         self.assert_status_code(response, 200)
@@ -818,24 +889,16 @@ class UserAddToGroup(UserBaseSamlAccount):
 
     def test_create_user_condition_non_string_condition_attribute(self) -> None:
         """Shows that the condition check works with numbers and lists and list entries are checked individually."""
-        self.meeting_mappers[0]["conditions"] = [
-            {
-                "attribute": "membership-list",
-                "condition": "Del.*Admin",
-            }
-        ]
-        self.meeting_mappers[1]["conditions"] = [
-            {
-                "attribute": "eery_number",
-                "condition": "5",
+        self.conditions = {
+            1: {
+                "idm_field": "membership-list",
+                "regex": "Del.*Admin",  # doesn't map since every entry is checked individually
+                "mapper_id": 1,
             },
-            {
-                "attribute": "membership-list",
-                "condition": "Delegates",
-            },
-        ]
-        self.organization["saml_attr_mapping"] = Jsonb(self.saml_attr_mapping)
-        self.set_models({"organization/1": self.organization})
+            2: {"idm_field": "eery_number", "regex": "5", "mapper_id": 2},
+            3: {"idm_field": "membership-list", "regex": "Delegates", "mapper_id": 2},
+        }
+        self.setup_idm_models()
         response = self.request(
             "user.save_sso_account",
             {
@@ -852,6 +915,7 @@ class UserAddToGroup(UserBaseSamlAccount):
                 "idp_kv_group_attribute": "Delegates",
                 "kv_structure": "structure2",
                 "kv_presence": "True",
+                "idpskeyforcommitteemembership": "42231337",
             },
         )
         self.assert_status_code(response, 200)
@@ -861,40 +925,57 @@ class UserAddToGroup(UserBaseSamlAccount):
                 "saml_id": "111",
                 "username": "111",
                 "email": "holzi@holz.de",
-                "meeting_user_ids": [1],
-                "meeting_ids": [4],
-                "is_present_in_meeting_ids": [4],
+                "meeting_user_ids": [1, 2],
+                "meeting_ids": [1, 4],
+                "is_present_in_meeting_ids": [1, 4],
             },
         )
         self.assert_model_exists(
             "meeting_user/1",
             {
                 "user_id": 2,
-                "meeting_id": 4,
-                "group_ids": [4],
+                "meeting_id": 1,
+                "group_ids": [2, 3],
                 "structure_level_ids": [1],
                 "vote_weight": Decimal("1"),
                 "number": "MG_1254",
                 "comment": "Vote weight, groups and structure levels set via SSO.",
             },
         )
-        self.assert_model_not_exists("meeting_user/2")
         self.assert_model_exists(
-            "group/2", {"meeting_user_ids": None, "external_id": "Delegates"}
+            "meeting_user/2",
+            {
+                "user_id": 2,
+                "meeting_id": 4,
+                "group_ids": [5],
+                "structure_level_ids": [2],
+                "vote_weight": Decimal("1"),
+                "number": "MG_1254",
+                "comment": "Vote weight, groups and structure levels set via SSO.",
+            },
         )
         self.assert_model_exists(
-            "group/4", {"meeting_user_ids": [1], "external_id": "Default"}
+            "group/2", {"meeting_user_ids": [1], "external_id": "Delegates"}
         )
+        self.assert_model_exists(
+            "group/3", {"meeting_user_ids": [1], "external_id": "Admin"}
+        )
+        self.assert_model_exists(
+            "group/5", {"meeting_user_ids": [2], "external_id": "Delegates"}
+        )
+        # Mapper 1 would have added the user to "structure1".
         self.assert_model_exists(
             "structure_level/1",
             {"meeting_user_ids": [1], "name": "structure2"},
         )
-        self.assert_model_not_exists("structure_level/2")
+        self.assert_model_exists(
+            "structure_level/2",
+            {"meeting_user_ids": [2], "name": "structure2"},
+        )
 
     def test_create_user_mapping_no_mapping(self) -> None:
-        del self.meeting_mappers[0]["mappings"]
-        del self.meeting_mappers[1]
-        self.set_models({"organization/1": self.organization})
+        self.mappings = {}
+        self.setup_idm_models()
         response = self.request(
             "user.save_sso_account",
             {
@@ -909,6 +990,7 @@ class UserAddToGroup(UserBaseSamlAccount):
                 "idp_kv_group_attribute": "Delegates",
                 "kv_structure": "structure2",
                 "kv_presence": "True",
+                "idpskeyforcommitteemembership": "42231337",
             },
         )
         self.assert_status_code(response, 200)
@@ -920,94 +1002,21 @@ class UserAddToGroup(UserBaseSamlAccount):
             },
         )
         self.assert_model_exists(
-            "meeting_user/1", {"user_id": 2, "group_ids": [1], "meeting_id": 1}
+            "meeting_user/1", {"user_id": 2, "group_ids": [2, 3], "meeting_id": 1}
         )
         self.assert_model_exists(
-            "group/1", {"meeting_user_ids": [1], "external_id": "Default"}
+            "meeting_user/2", {"user_id": 2, "group_ids": [5], "meeting_id": 4}
         )
-        self.assert_model_not_exists("structure_level/1")
-
-    def test_create_user_mapping_empty_mappings(self) -> None:
-        self.meeting_mappers[0]["mappings"] = dict()
-        del self.meeting_mappers[1]
-        self.set_models({"organization/1": self.organization})
-        response = self.request(
-            "user.save_sso_account",
-            {
-                "username": ["111"],
-                "member_number": "LV_Königholz",
-                "email": "holzi@holz.de",
-                "participant_number": "MG_1254",
-                "idp_group_attribute": "Delegates",
-                "kv_member_number": "KV_Könighols",
-                "kv_email": "hols@holz.de",
-                "participant_kv_number": "MG_1254",
-                "idp_kv_group_attribute": "Delegates",
-                "kv_structure": "structure2",
-                "kv_presence": "True",
-            },
-        )
-        self.assert_status_code(response, 200)
-        self.assert_model_exists(
-            "user/2",
-            {
-                "saml_id": "111",
-                "username": "111",
-            },
-        )
-        self.assert_model_exists(
-            "meeting_user/1", {"user_id": 2, "group_ids": [1], "meeting_id": 1}
-        )
-        self.assert_model_exists(
-            "group/1", {"meeting_user_ids": [1], "external_id": "Default"}
-        )
-        self.assert_model_not_exists("structure_level/1")
-
-    def test_create_user_meeting_not_exists(self) -> None:
-        """
-        Shows: if meeting does not exist error is logged.
-        """
-        self.meeting_mappers[0]["external_id"] = "Bundestag"
-        del self.meeting_mappers[1]
-        self.set_models({"organization/1": self.organization})
-        response = self.request(
-            "user.save_sso_account",
-            {
-                "username": ["111"],
-                "member_number": "LV_Königholz",
-                "email": "holzi@holz.de",
-                "participant_number": "MG_1254",
-                "idp_group_attribute": "Delegates",
-                "kv_member_number": "KV_Könighols",
-                "kv_email": "hols@holz.de",
-                "participant_kv_number": "MG_1254",
-                "kv_group_attribute": "Delegates",
-                "kv_structure": "structure2",
-            },
-        )
-        self.assert_status_code(response, 200)
-        self.app.logger.warning.assert_called_with(  # type: ignore
-            "save_sso_account found no meetings for 1 meetings with external_ids ['Bundestag']"
-        )
-        self.assert_model_exists(
-            "user/2",
-            {
-                "saml_id": "111",
-                "username": "111",
-                "meeting_user_ids": None,
-                "meeting_ids": None,
-            },
-        )
-        self.assert_model_not_exists("meeting_user/1")
         self.assert_model_not_exists("structure_level/1")
 
     def test_create_user_only_one_sl_exists(self) -> None:
         """
         Shows:
             * No errors if one structure level exists and the other doesn't. Latter being created.
-            * Lists for structure levels and groups are also accepted.
+            * Lists for structure levels are also accepted.
         """
         self.create_model("structure_level/1", {"name": "structure1", "meeting_id": 1})
+        self.setup_idm_models()
         response = self.request(
             "user.save_sso_account",
             {
@@ -1015,15 +1024,20 @@ class UserAddToGroup(UserBaseSamlAccount):
                 "member_number": "LV_Königholz",
                 "email": "holzi@holz.de",
                 "participant_number": "MG_1254",
-                "idp_group_attribute": ["Delegates"],
                 "kv_member_number": "KV_Könighols",
                 "kv_email": "hols@holz.de",
                 "participant_kv_number": "MG_1254",
-                "idp_kv_group_attribute": "Delegates",
                 "kv_structure": ["structure2"],
+                "idpskeyforcommitteemembership": "42231337",
             },
         )
         self.assert_status_code(response, 200)
+        self.app.logger.info.assert_any_call(  # type: ignore [attr-defined]
+            "Created new structure levels: ['structure2']"
+        )
+        self.app.logger.info.assert_any_call(  # type: ignore [attr-defined]
+            "Created new structure levels: ['structure1', 'structure2']"
+        )
         self.assert_model_exists(
             "user/2",
             {
@@ -1034,7 +1048,10 @@ class UserAddToGroup(UserBaseSamlAccount):
             },
         )
         self.assert_model_exists(
-            "meeting_user/1", {"user_id": 2, "group_ids": [2], "meeting_id": 1}
+            "meeting_user/1", {"user_id": 2, "group_ids": [2, 3], "meeting_id": 1}
+        )
+        self.assert_model_exists(
+            "meeting_user/2", {"user_id": 2, "group_ids": [5], "meeting_id": 4}
         )
         self.assert_model_exists(
             "group/2", {"meeting_user_ids": [1], "external_id": "Delegates"}
@@ -1045,77 +1062,35 @@ class UserAddToGroup(UserBaseSamlAccount):
         )
         self.assert_model_exists(
             "structure_level/2",
-            {"meeting_user_ids": [2], "name": "structure2"},
-        )
-
-    def test_create_user_mapping_one_meeting_twice(self) -> None:
-        self.meeting_mappers[1]["external_id"] = "Landtag"
-        self.meeting_mappers[1]["mappings"]["groups"] = [  # type: ignore
-            {
-                "attribute": "use_default",
-                "default": "Default",
-            }
-        ]
-        self.set_models({"organization/1": self.organization})
-        response = self.request(
-            "user.save_sso_account",
-            {
-                "username": ["111"],
-                "member_number": "LV_Königholz",
-                "email": "holzi@holz.de",
-                "participant_number": "MG_1254",
-                "idp_group_attribute": "Delegates",
-                "kv_member_number": "KV_Könighols",
-                "kv_email": "hols@holz.de",
-                "participant_kv_number": "MG_1254",
-                "idp_kv_group_attribute": "Delegates",
-                "kv_structure": "structure2",
-                "kv_presence": "True",
-            },
-        )
-        self.assert_status_code(response, 200)
-        self.assert_model_exists(
-            "user/2",
-            {
-                "saml_id": "111",
-                "username": "111",
-                "meeting_user_ids": [1],
-                "meeting_ids": [1],
-            },
+            {"meeting_user_ids": [1], "name": "structure2", "meeting_id": 1},
         )
         self.assert_model_exists(
-            "meeting_user/1", {"user_id": 2, "group_ids": [1, 2], "meeting_id": 1}
+            "structure_level/3",
+            {"meeting_user_ids": [2], "name": "structure1", "meeting_id": 4},
         )
         self.assert_model_exists(
-            "group/1", {"meeting_user_ids": [1], "external_id": "Default"}
-        )
-        self.assert_model_exists(
-            "group/2", {"meeting_user_ids": [1], "external_id": "Delegates"}
-        )
-        self.assert_model_exists(
-            "structure_level/1",
-            {"meeting_user_ids": [1], "name": "structure1"},
-        )
-        self.assert_model_exists(
-            "structure_level/2",
-            {"meeting_user_ids": [1], "name": "structure2"},
+            "structure_level/4",
+            {"meeting_user_ids": [2], "name": "structure2", "meeting_id": 4},
         )
 
     def test_update_user_with_default_membership(self) -> None:
         """
         Shows:
+            * matching to existing default group via mapper works (only other groups despite default)
+            * works also for already set default group
             * deleting all conditions of a single mapper defaults this mapper to true
-            * updating without any group data in saml payload and not existing group in default inserts user in meetings default group
-            * updating without group data in saml payload but existing group in default works
         """
-        del self.meeting_mappers[0]["conditions"]
-        self.meeting_mappers[1]["conditions"] = [
-            {"attribute": "yes", "condition": ".*"}
-        ]
-        self.meeting_mappers[1]["mappings"]["groups"][0]["default"] = "Delegates"  # type: ignore
-        self.set_models({"organization/1": self.organization})
+        self.conditions = {1: {"idm_field": "yes", "regex": ".*", "mapper_id": 1}}
+        self.mappers[1] = {"group_external_ids": ["Default", "Delegates"]}
+        self.set_user_groups(1, [4])
+        self.setup_idm_models()
         response = self.request(
-            "user.save_sso_account", {"username": ["admin_saml"], "yes": "to_all"}
+            "user.save_sso_account",
+            {
+                "username": ["admin_saml"],
+                "yes": "to_all",
+                "idpskeyforcommitteemembership": "42231337",
+            },
         )
         self.assert_status_code(response, 200)
         self.assert_model_exists(
@@ -1128,38 +1103,37 @@ class UserAddToGroup(UserBaseSamlAccount):
             },
         )
         self.assert_model_exists(
-            "meeting_user/1", {"user_id": 1, "group_ids": [1], "meeting_id": 1}
+            "meeting_user/2", {"user_id": 1, "group_ids": [2, 3], "meeting_id": 1}
         )
         self.assert_model_exists(
-            "meeting_user/2", {"user_id": 1, "group_ids": [5], "meeting_id": 4}
-        )
-        self.assert_model_exists(
-            "group/1", {"meeting_user_ids": [1], "external_id": "Default"}
-        )
-        self.assert_model_exists(
-            "group/5", {"meeting_user_ids": [2], "external_id": "Delegates"}
+            "meeting_user/1", {"user_id": 1, "group_ids": [5], "meeting_id": 4}
         )
 
     def test_update_user_participant_already_in_another_meeting(self) -> None:
         """
         Shows:
-            * user stays in group 2
-            * structure_level/1 left untouched structure_level/2 added
-            * second mapper is used in spite of allow_update being false since the user is not yet in 'Kreistag' meeting and the meeting_user will therefore be created.
+            * user stays in group 6
+            * structure_level/1 not added for meeting_user/2 as update is not allowed for mapping/1.
+            * structure_level/2 added in both meetings as allowed.
+            * structure_level/1 left as set for meeting_user/1 since update is not allowed for mapping/1 but user already in that structure level.
+            * mapper/1 mappings are used in spite of allow_update being False
+            * since the user is not yet in 'Landtag' meeting and the meeting_user will therefore be created.
         """
-        self.meeting_mappers[1]["allow_update"] = "False"
-        self.set_user_groups(1, [2])
+        self.set_user_groups(1, [6])
         self.set_models(
             {
-                "organization/1": self.organization,
                 "structure_level/1": {
                     "name": "structure1",
                     "meeting_user_ids": [1],
-                    "meeting_id": 1,
+                    "meeting_id": 4,
                 },
                 "meeting_user/1": {"structure_level_ids": [1]},
             }
         )
+        # Disallowing update for mapper/1s mappings.
+        for id_ in range(1, 10, 2):
+            self.mappings[id_]["allow_update"] = False
+        self.setup_idm_models()
         response = self.request(
             "user.save_sso_account",
             {
@@ -1174,6 +1148,7 @@ class UserAddToGroup(UserBaseSamlAccount):
                 "kv_group_attribute": "Delegates",
                 "kv_structure": "structure2",
                 "structure": "structure2",
+                "idpskeyforcommitteemembership": "42231337",
             },
         )
         self.assert_status_code(response, 200)
@@ -1190,35 +1165,32 @@ class UserAddToGroup(UserBaseSamlAccount):
             "meeting_user/1",
             {
                 "user_id": 1,
-                "group_ids": [2],
-                "meeting_id": 1,
-                "structure_level_ids": [1, 2],
+                "group_ids": [5, 6],
+                "meeting_id": 4,
+                "structure_level_ids": [1, 3],
             },
         )
         self.assert_model_exists(
             "meeting_user/2",
             {
                 "user_id": 1,
-                "group_ids": [5],
-                "meeting_id": 4,
-                "structure_level_ids": [3],
+                "group_ids": [2, 3],
+                "meeting_id": 1,
+                "structure_level_ids": [2],
             },
         )
         self.assert_model_not_exists("meeting_user/3")
         self.assert_model_exists(
-            "group/2", {"meeting_user_ids": [1], "external_id": "Delegates"}
+            "structure_level/1",
+            {"name": "structure1", "meeting_user_ids": [1], "meeting_id": 4},
         )
         self.assert_model_exists(
-            "group/5", {"meeting_user_ids": [2], "external_id": "Delegates"}
+            "structure_level/2",
+            {"name": "structure2", "meeting_user_ids": [2], "meeting_id": 1},
         )
         self.assert_model_exists(
-            "structure_level/1", {"name": "structure1", "meeting_user_ids": [1]}
-        )
-        self.assert_model_exists(
-            "structure_level/2", {"name": "structure2", "meeting_user_ids": [1]}
-        )
-        self.assert_model_exists(
-            "structure_level/3", {"name": "structure2", "meeting_user_ids": [2]}
+            "structure_level/3",
+            {"name": "structure2", "meeting_user_ids": [1], "meeting_id": 4},
         )
         self.assert_model_not_exists("structure_level/4")
 
@@ -1228,20 +1200,21 @@ class UserAddToGroup(UserBaseSamlAccount):
             * user stays in group 2
             * second mapper is used in spite of allow_update being false since the user is not yet in 'Kreistag' meeting and the meeting_user will therefore be created.
         """
-        del self.meeting_mappers[0]
-        self.meeting_mappers[0]["allow_update"] = "false"
-        self.set_user_groups(1, [2])
+        self.set_user_groups(1, [5])
         self.set_models(
             {
-                "organization/1": self.organization,
                 "structure_level/1": {
                     "name": "structure1",
                     "meeting_user_ids": [1],
-                    "meeting_id": 1,
+                    "meeting_id": 4,
                 },
                 "meeting_user/1": {"structure_level_ids": [1]},
             }
         )
+        # Disallowing update for mapper/1s mappings.
+        for id_ in range(1, 10, 2):
+            self.mappings[id_]["allow_update"] = False
+        self.setup_idm_models()
         response = self.request(
             "user.save_sso_account",
             {
@@ -1252,6 +1225,7 @@ class UserAddToGroup(UserBaseSamlAccount):
                 "participant_kv_number": "MG_1254",
                 "kv_group_attribute": "Delegates",
                 "kv_structure": "structure2",
+                "idpskeyforcommitteemembership": "42371337",
             },
         )
         self.assert_status_code(response, 200)
@@ -1268,8 +1242,8 @@ class UserAddToGroup(UserBaseSamlAccount):
             "meeting_user/1",
             {
                 "user_id": 1,
-                "group_ids": [2],
-                "meeting_id": 1,
+                "group_ids": [5],
+                "meeting_id": 4,
                 "structure_level_ids": [1],
             },
         )
@@ -1277,18 +1251,12 @@ class UserAddToGroup(UserBaseSamlAccount):
             "meeting_user/2",
             {
                 "user_id": 1,
-                "group_ids": [5],
-                "meeting_id": 4,
+                "group_ids": [2, 3],
+                "meeting_id": 1,
                 "structure_level_ids": [2],
             },
         )
         self.assert_model_not_exists("meeting_user/3")
-        self.assert_model_exists(
-            "group/2", {"meeting_user_ids": [1], "external_id": "Delegates"}
-        )
-        self.assert_model_exists(
-            "group/5", {"meeting_user_ids": [2], "external_id": "Delegates"}
-        )
         self.assert_model_exists(
             "structure_level/1", {"name": "structure1", "meeting_user_ids": [1]}
         )
@@ -1296,113 +1264,6 @@ class UserAddToGroup(UserBaseSamlAccount):
             "structure_level/2", {"name": "structure2", "meeting_user_ids": [2]}
         )
         self.assert_model_not_exists("structure_level/3")
-
-    def test_update_user_participant_already_in_group_no_idp_group(self) -> None:
-        """
-        Shows when no idp group is send or mapping set:
-            * user stays in group 2
-            * structure_level/1 left untouched structure_level/2 added
-        """
-        self.meeting_mappers[0]["mappings"]["groups"] = [  # type: ignore
-            {"default": "Staff"}
-        ]
-        self.set_user_groups(1, [2])
-        self.set_models(
-            {
-                "organization/1": self.organization,
-                "structure_level/1": {
-                    "name": "structure1",
-                    "meeting_user_ids": [1],
-                    "meeting_id": 1,
-                },
-                "group/42": {"name": "Staff", "external_id": "Staff", "meeting_id": 4},
-                "meeting_user/1": {"structure_level_ids": [1]},
-            }
-        )
-        response = self.request(
-            "user.save_sso_account",
-            {
-                "username": ["admin_saml"],
-                "member_number": "LV_Königholz",
-                "email": "holzi@holz.de",
-                "participant_number": "MG_1254",
-                "groups": "Admin",  # should be ignored
-                "structure": "structure2",
-            },
-        )
-        self.assert_status_code(response, 200)
-        self.assert_model_exists(
-            "user/1",
-            {
-                "saml_id": "admin_saml",
-                "username": "admin",
-                "meeting_user_ids": [1],
-                "meeting_ids": [1],
-            },
-        )
-        self.assert_model_exists(
-            "meeting_user/1",
-            {
-                "user_id": 1,
-                "group_ids": [2],
-                "meeting_id": 1,
-                "structure_level_ids": [1, 2],
-            },
-        )
-        self.assert_model_not_exists("meeting_user/2")
-        self.assert_model_exists(
-            "group/2", {"meeting_user_ids": [1], "external_id": "Delegates"}
-        )
-        self.assert_model_exists(
-            "structure_level/1", {"name": "structure1", "meeting_user_ids": [1]}
-        )
-        self.assert_model_exists(
-            "structure_level/2", {"name": "structure2", "meeting_user_ids": [1]}
-        )
-        self.assert_model_not_exists("structure_level/3")
-
-    def test_update_user_participant_already_in_group_updates_default(self) -> None:
-        """
-        Shows when no idp group is send but mapping with inexistent group set:
-            * user stays in group 2 and shouldn't get a default group
-        """
-        self.set_user_groups(1, [2])
-        self.set_models({"organization/1": self.organization})
-        response = self.request(
-            "user.save_sso_account",
-            {
-                "username": ["admin_saml"],
-                "member_number": "LV_Königholz",
-                "email": "holzi@holz.de",
-                "participant_number": "MG_1254",
-                "groups": "Admin",  # should be ignored
-            },
-        )
-        self.assert_status_code(response, 200)
-        self.assert_model_exists(
-            "user/1",
-            {
-                "saml_id": "admin_saml",
-                "username": "admin",
-                "meeting_user_ids": [1],
-                "meeting_ids": [1],
-            },
-        )
-        self.assert_model_exists(
-            "meeting_user/1",
-            {
-                "user_id": 1,
-                "group_ids": [2],
-                "meeting_id": 1,
-            },
-        )
-        self.assert_model_not_exists("meeting_user/2")
-        self.assert_model_exists(
-            "group/1", {"meeting_user_ids": None, "external_id": "Default"}
-        )
-        self.assert_model_exists(
-            "group/2", {"meeting_user_ids": [1], "external_id": "Delegates"}
-        )
 
     def test_update_user_add_group_to_existing_groups(self) -> None:
         """
@@ -1412,6 +1273,7 @@ class UserAddToGroup(UserBaseSamlAccount):
             * default group removed as it's not legal next to other groups
         """
         self.set_user_groups(1, [1, 3])
+        self.setup_idm_models()
         response = self.request(
             "user.save_sso_account",
             {
@@ -1422,6 +1284,7 @@ class UserAddToGroup(UserBaseSamlAccount):
                 "kv_member_number": "KV_Könighols",
                 "kv_group_attribute": "Delegates",
                 "kv_structure": "structure2",
+                "idpskeyforcommitteemembership": "42231337",
             },
         )
         self.assert_status_code(response, 200)
@@ -1442,4 +1305,80 @@ class UserAddToGroup(UserBaseSamlAccount):
         )
         self.assert_model_exists(
             "group/2", {"meeting_user_ids": [1], "external_id": "Delegates"}
+        )
+
+    def test_create_user_with_float_vote_weight(self) -> None:
+        """
+        Shows:
+            * vote weight accepts no floats
+        """
+        del self.mappers[1]
+        for id_ in range(1, 10, 2):
+            del self.mappings[id_]
+        del self.conditions[1]
+        del self.conditions[2]
+        self.setup_idm_models()
+        response = self.request(
+            "user.save_sso_account",
+            {
+                "username": ["111"],
+                "member_number": "LV_Königholz",
+                "email": "holzi@holz.de",
+                "participant_number": "MG_1254",
+                "kv_member_number": "KV_Könighols",
+                "kv_email": "hols@holz.de",
+                "participant_kv_number": "MG_1254",
+                "kv_structure": "structure2",
+                "idp_commentary": "normal data used",
+                "vw": 42,
+                "kv_vw": 13.0,
+                "idpskeyforcommitteemembership": "42231337",
+            },
+        )
+        self.assert_status_code(response, 200)
+        self.assert_model_exists(
+            "user/2",
+            {
+                "saml_id": "111",
+                "username": "111",
+                "email": "holzi@holz.de",
+                "meeting_user_ids": [1, 2],
+                "meeting_ids": [1, 4],
+                "is_present_in_meeting_ids": [1, 4],
+            },
+        )
+        self.assert_model_exists(
+            "meeting_user/1",
+            {
+                "user_id": 2,
+                "meeting_id": 1,
+                "group_ids": [2, 3],
+                "structure_level_ids": [1],
+                "vote_weight": None,
+                "number": "MG_1254",
+                "comment": "normal data used",
+            },
+        )
+        self.assert_model_exists(
+            "meeting_user/2",
+            {
+                "user_id": 2,
+                "group_ids": [5],
+                "meeting_id": 4,
+                "comment": "normal data used",
+                "structure_level_ids": [2],
+                "vote_weight": None,
+                "number": "MG_1254",
+            },
+        )
+        self.assert_model_exists(
+            "group/2", {"meeting_user_ids": [1], "external_id": "Delegates"}
+        )
+        self.assert_model_exists(
+            "structure_level/1",
+            {"meeting_user_ids": [1], "name": "structure2"},
+        )
+        self.assert_model_exists(
+            "structure_level/2",
+            {"meeting_user_ids": [2], "name": "structure2"},
         )
