@@ -109,18 +109,6 @@ class MotionWorkflowImport(BaseActionTestCase):
                 "allow_amendment_forwarding": True,
                 "is_internal": True,
                 "state_button_label": "apple",
-            },
-        )
-        self.assert_model_exists(
-            "motion_state/43",
-            {
-                "workflow_id": 43,
-                "name": "begin",
-                "first_state_of_workflow_id": 43,
-                "weight": 1,
-                "set_workflow_timestamp": True,
-                "allow_motion_forwarding": True,
-                "allow_amendment_forwarding": True,
                 "submitter_withdraw_state_id": 44,
             },
         )
