@@ -2,7 +2,7 @@ DROP VIEW "group";
 DROP VIEW "poll";
 ALTER TABLE poll_t ALTER COLUMN config_id SET NOT NULL;
 ALTER TABLE poll_t ALTER COLUMN visibility SET NOT NULL;
-ALTER TABLE group_t ALTER COLUMN permissions TYPE enum_group_permissions USING permissions::enum_group_permissions;
+ALTER TABLE group_t ALTER COLUMN permissions TYPE enum_group_permissions[] USING permissions::enum_group_permissions[];
 ALTER TABLE poll_t ALTER COLUMN state TYPE enum_poll_state USING state::enum_poll_state;
 ALTER TABLE poll_t ALTER COLUMN state SET DEFAULT 'created';
 

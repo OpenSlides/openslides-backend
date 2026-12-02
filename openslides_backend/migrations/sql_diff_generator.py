@@ -2117,7 +2117,7 @@ class EditHelper:
             )
             CleanupStatementsHelper.update_cleanup_statements(
                 AlterSchemaHelper.get_change_column_type_to_enum_statement(
-                    collection_name, field_name, enum_name
+                    collection_name, field_name, enum_name, "[]" in field_def["type"]
                 ),
                 collection_name,
             )
