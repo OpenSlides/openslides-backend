@@ -23,7 +23,7 @@
     restrict_editing_same_level_committee_admins: boolean;
     restrict_edit_forward_committees: boolean;
     idm_identity_key: string;
-    idm_organization_managment_key: string;
+    idm_organization_management_key: string;
     idm_committee_management_key: string;
     saml_login_button_text: string;
     saml_attr_mapping: JSON;

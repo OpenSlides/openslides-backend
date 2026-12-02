@@ -33,31 +33,35 @@ Extras to do on creation:
 
     As you can see there is no password for local login and the user can't change it.
 
+Meeting related user information can be set and updated via the idm mappers.
+Idm being a shorthand for identity management.
+
 ### IDM Mappers
 - Are essentially Committee Group Mappers, matching users to committees and their groups within meetings of that committee.
-- Committees are matched by their `identity_key` if the value behind the `idm_identity_key` in the idp sent data begins with it.
+- Mappers match committees by the committees `identity_key` if the value behind the `idm_identity_key` in the idp sent data begins with it.
 - Multiple mappers can match for a single committee.
-- Mappers are only used if every condition in its list of `condition_ids` resolves to true. For this 
-- A mapper also only matches if all its conditions resolve to true.
+- A mapper also only matches if every condition its list of `condition_ids` resolve to true.
     - If no condition is given this defaults to true.
     - IDP sent data (resolved by the key stored in `condition/idm_field`) is compared with the conditions regex.
     - List entries are compared individually so that it fulfills a list-contains-value logic.
     - If the data is not a string, then it will be cast to a string for this purpose. F.e. `"True"`, `"4"` and so on.
-- Only meetings which are enabled for the `idm_mapping` are respected.
+- Only meetings which are enabled for the identity management mapping via the flag `meeting/enable_idm_matching` are respected.
 - Groups are matched by their exact external_id, stored in the matched mappers.
     - If no group of a meeting is matched, the user isn't added to that meeting or its meeting data updated.
     - If a default group is matched in a meeting, the user is only mapped to that group if it's not matched to another group within the same meeting.
+- That means, users are only added to or updated in a meeting if its committee and at least one of its groups are matched while it is also enabled for idm.
+
 - Meeting related user data will be mapped by the matched mappers `idm_mapping`s. Each representing one `meeting_user` attribute.
-    - If `allow_update` is set to false, the mapping is only applied if the user does not already exist with a value in the meeting. If it is not given it defaults to true. 
+    - If `allow_update` is set to false, the mapping is only applied if the user does not already exist in the meeting. If it is not given it defaults to true.
     - A default value can be given in case the payloads attribute does not exist or contains no data. (Logged on debug)
     - Structure levels are given as a list or a single comma-separated string of `structure_level` `name`s.
     - If a structure level does not exist, it is created.
     - Previously set groups and structure levels will not be unset.
-    - Vote weights need to be given as maximum 6 fractional digit decimal strings or integers.
-- On conflict of multiple mappers mappings on a same meetings field the last given mappers data for that field is used.
-    - Structure levels data is combined over mappers. 
+    - Vote weights need to be given as maximum 6 fractional digits decimal strings or integers.
+- On conflict of multiple mappers mappings on a same meetings field the last given mappers (orderable by `idm_mapper/weight`) data for that field is used.
+    - Structure levels data is combined over mappers.
     - Comments are concatenated inline over mappers.
-- The value stored within `organization/idm_organization_managment_key` resolves the idp sent data to which type of organization management level the user gets.
+- The value stored within `organization/idm_organization_management_key` resolves the idp sent data to which type of organization management level the user gets.
 - The value stored within `organization/idm_committee_management_key` resolves the idp sent data to which committees user gets added as admin. (Exact match on `committee/identity_key`s.)
 - This should only be used if you are sure that users aren't deleted from meetings without altering the idp or matching rules. Otherwise they would be readded with the next login if applicable. Participants can be locked out from the meeting, in preference to removing them from the meeting.
 
