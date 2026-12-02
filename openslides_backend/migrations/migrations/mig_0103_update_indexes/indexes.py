@@ -255,6 +255,18 @@ schema_indexes: dict[str, dict[str, Any]] = {
         "idx_nm_group_poll_ids_poll_t_poll_id": {"contype": None, "field": "poll_id"},
     },
     "history_entry_t": {
+        "idx_history_entry_t_model_id_user_id": {
+            "contype": None,
+            "field": "model_id_user_id",
+        },
+        "idx_history_entry_t_model_id_motion_id": {
+            "contype": None,
+            "field": "model_id_motion_id",
+        },
+        "idx_history_entry_t_model_id_assignment_id": {
+            "contype": None,
+            "field": "model_id_assignment_id",
+        },
         "idx_history_entry_t_position_id": {"contype": None, "field": "position_id"},
         "idx_history_entry_t_meeting_id": {"contype": None, "field": "meeting_id"},
     },
@@ -300,6 +312,14 @@ schema_indexes: dict[str, dict[str, Any]] = {
             "field": "published_to_meetings_in_organization_id",
         },
         "idx_mediafile_t_parent_id": {"contype": None, "field": "parent_id"},
+        "idx_mediafile_t_owner_id_meeting_id": {
+            "contype": None,
+            "field": "owner_id_meeting_id",
+        },
+        "idx_mediafile_t_owner_id_organization_id": {
+            "contype": None,
+            "field": "owner_id_organization_id",
+        },
     },
     "meeting_t": {
         "unique_meeting_external_id": {"contype": "u", "fields": "external_id"},
@@ -718,6 +738,14 @@ schema_indexes: dict[str, dict[str, Any]] = {
             "strict": False,
         },
         "idx_option_t_poll_id": {"contype": None, "field": "poll_id"},
+        "idx_option_t_content_object_id_motion_id": {
+            "contype": None,
+            "field": "content_object_id_motion_id",
+        },
+        "idx_option_t_content_object_id_user_id": {
+            "contype": None,
+            "field": "content_object_id_user_id",
+        },
         "unique_option_content_object_id_poll_candidate_list_id": {
             "contype": "u",
             "fields": "content_object_id_poll_candidate_list_id",
@@ -765,6 +793,10 @@ schema_indexes: dict[str, dict[str, Any]] = {
             "contype": None,
             "field": "meeting_user_id",
         },
+        "idx_personal_note_t_content_object_id_motion_id": {
+            "contype": None,
+            "field": "content_object_id_motion_id",
+        },
         "idx_personal_note_t_meeting_id": {"contype": None, "field": "meeting_id"},
     },
     "point_of_order_category_t": {
@@ -777,6 +809,18 @@ schema_indexes: dict[str, dict[str, Any]] = {
         "unique_poll_sequential_number_meeting_id": {
             "contype": "u",
             "fields": "sequential_number, meeting_id",
+        },
+        "idx_poll_t_content_object_id_motion_id": {
+            "contype": None,
+            "field": "content_object_id_motion_id",
+        },
+        "idx_poll_t_content_object_id_assignment_id": {
+            "contype": None,
+            "field": "content_object_id_assignment_id",
+        },
+        "idx_poll_t_content_object_id_topic_id": {
+            "contype": None,
+            "field": "content_object_id_topic_id",
         },
         "unique_poll_global_option_id": {"contype": "u", "fields": "global_option_id"},
         "idx_poll_t_meeting_id": {"contype": None, "field": "meeting_id"},
@@ -809,6 +853,50 @@ schema_indexes: dict[str, dict[str, Any]] = {
         "idx_projection_t_history_projector_id": {
             "contype": None,
             "field": "history_projector_id",
+        },
+        "idx_projection_t_content_object_id_meeting_id": {
+            "contype": None,
+            "field": "content_object_id_meeting_id",
+        },
+        "idx_projection_t_content_object_id_motion_id": {
+            "contype": None,
+            "field": "content_object_id_motion_id",
+        },
+        "idx_projection_t_content_object_id_meeting_mediafile_id": {
+            "contype": None,
+            "field": "content_object_id_meeting_mediafile_id",
+        },
+        "idx_projection_t_content_object_id_list_of_speakers_id": {
+            "contype": None,
+            "field": "content_object_id_list_of_speakers_id",
+        },
+        "idx_projection_t_content_object_id_motion_block_id": {
+            "contype": None,
+            "field": "content_object_id_motion_block_id",
+        },
+        "idx_projection_t_content_object_id_assignment_id": {
+            "contype": None,
+            "field": "content_object_id_assignment_id",
+        },
+        "idx_projection_t_content_object_id_agenda_item_id": {
+            "contype": None,
+            "field": "content_object_id_agenda_item_id",
+        },
+        "idx_projection_t_content_object_id_topic_id": {
+            "contype": None,
+            "field": "content_object_id_topic_id",
+        },
+        "idx_projection_t_content_object_id_poll_id": {
+            "contype": None,
+            "field": "content_object_id_poll_id",
+        },
+        "idx_projection_t_content_object_id_projector_message_id": {
+            "contype": None,
+            "field": "content_object_id_projector_message_id",
+        },
+        "idx_projection_t_content_object_id_projector_countdown_id": {
+            "contype": None,
+            "field": "content_object_id_projector_countdown_id",
         },
         "idx_projection_t_meeting_id": {"contype": None, "field": "meeting_id"},
     },

@@ -243,14 +243,14 @@ class Migration(BaseMigration):
                                 ] = {"contype": None, "field": gm_content_field}
                         else:
                             for foreign_table_field in foreign_table_fields:
-                                if foreign_table_field.field_def["type"] == "relation":
-                                    generic_plain_field_name = (
-                                        HelperGetNames.get_generic_plain_field_name(
-                                            own_table_field.column,
-                                            foreign_table_field.table,
-                                            foreign_table_field.ref_column,
-                                        )
+                                generic_plain_field_name = (
+                                    HelperGetNames.get_generic_plain_field_name(
+                                        own_table_field.column,
+                                        foreign_table_field.table,
+                                        foreign_table_field.ref_column,
                                     )
+                                )
+                                if foreign_table_field.field_def["type"] == "relation":
                                     schema_indexes[table_name][
                                         HelperGetNames.get_unique_constraint_name(
                                             collection, [generic_plain_field_name]
@@ -258,6 +258,15 @@ class Migration(BaseMigration):
                                     ] = {
                                         "contype": "u",
                                         "fields": generic_plain_field_name,
+                                    }
+                                else:
+                                    schema_indexes[table_name][
+                                        HelperGetNames.get_index_name(
+                                            table_name, generic_plain_field_name
+                                        )
+                                    ] = {
+                                        "contype": None,
+                                        "field": generic_plain_field_name,
                                     }
                 else:
                     if field_def.get("unique", False):
