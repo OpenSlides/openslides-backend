@@ -60,7 +60,7 @@ ALTER TABLE meeting_t
 
 ALTER TABLE organization_t
     ADD COLUMN idm_identity_key varchar(256),
-    ADD COLUMN idm_organization_managment_key varchar(256),
+    ADD COLUMN idm_organization_management_key varchar(256),
     ADD COLUMN idm_committee_management_key varchar(256);
 
 ALTER TABLE idm_condition_t ADD CONSTRAINT fk_idm_condition_t_mapper_id_idm_mapper_t_id FOREIGN KEY(mapper_id) REFERENCES idm_mapper_t(id) INITIALLY DEFERRED;
@@ -105,7 +105,7 @@ DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION notify_transaction_e
 
 comment on column committee_t.identity_key is 'Mainly used by idm matching. A committee is assigned when the users IDP identity value (see organization/idm_identity_key) starts with this string.';
 comment on column organization_t.idm_identity_key is 'Attribute in the idm data that identifies the user. Used to match against committees identity_key to determine membership.';
-comment on column organization_t.idm_organization_managment_key is 'String attribute in the idm data that identifies the users organization management level. Accepted values are "can_manage_organization" and "can_manage_users". All other values, including "superadmin", are not accepted.';
+comment on column organization_t.idm_organization_management_key is 'String attribute in the idm data that identifies the users organization management level. Accepted values are "can_manage_organization" and "can_manage_users". All other values, including "superadmin", are not accepted.';
 comment on column organization_t.idm_committee_management_key is 'Attribute in the idm data that identifies the users committee management rights. Formatted as a list of exact committee identity_keys.';
 
 -- EDIT SECTION --
