@@ -196,12 +196,26 @@ class Migration(DiffMixin, BaseMigration):
         ):
             errors.append(message)
 
+        # Option is linked to poll
+        self.execute_query(
+            "SELECT id FROM option WHERE poll_id IS NULL AND used_as_global_option_in_poll_id IS NULL;"
+        )
+        if entries := self.cursor.fetchall():
+            errors.append(
+                f"Either poll_id or used_as_global_option_in_poll_id must be defined for an option.\n"
+                f"Affected option ids: {[entry['id'] for entry in entries]}."
+            )
+
         # Correct option/content_object_id
         self.execute_query("""
             SELECT o.id
             FROM poll_t p
-            JOIN option_t o ON o.poll_id = p.id
-            WHERE p.content_object_id LIKE 'motion/%' AND o.content_object_id NOT LIKE 'motion/%';
+            JOIN option o ON o.poll_id = p.id
+            WHERE (
+                o.used_as_global_option_in_poll_id IS NULL
+                AND p.content_object_id LIKE 'motion/%'
+                AND o.content_object_id NOT LIKE 'motion/%'
+            );
             """)
         if entries := self.cursor.fetchall():
             errors.append(
@@ -211,9 +225,16 @@ class Migration(DiffMixin, BaseMigration):
 
         self.execute_query("""
             SELECT o.id
-            FROM option_t o
+            FROM option o
             JOIN poll_t p ON o.poll_id = p.id
-            WHERE p.content_object_id LIKE 'assignment/%' AND o.content_object_id LIKE 'motion/%';
+            WHERE (
+                p.content_object_id LIKE 'assignment/%'
+                AND o.used_as_global_option_in_poll_id IS NULL
+                AND NOT (
+                    o.content_object_id LIKE 'user/%'
+                    OR o.content_object_id LIKE 'poll_candidate_list/%'
+                )
+            );
             """)
         if entries := self.cursor.fetchall():
             errors.append(
@@ -226,7 +247,10 @@ class Migration(DiffMixin, BaseMigration):
             SELECT o.id
             FROM poll_t p
             JOIN option_t o ON o.poll_id = p.id
-            WHERE p.content_object_id LIKE 'topic/%' AND o.text IS NULL OR o.text = '';
+            WHERE (
+                p.content_object_id LIKE 'topic/%'
+                AND (o.text IS NULL OR o.text = '')
+            );
             """)
         if entries := self.cursor.fetchall():
             errors.append(
@@ -248,7 +272,10 @@ class Migration(DiffMixin, BaseMigration):
         self.execute_query("""
             SELECT id
             FROM option o
-            WHERE o.used_as_global_option_in_poll_id IS NOT NULL AND o.used_as_global_option_in_poll_id != o.poll_id;
+            WHERE (
+                o.used_as_global_option_in_poll_id IS NOT NULL
+                AND o.used_as_global_option_in_poll_id != o.poll_id
+            );
             """)
         if entries := self.cursor.fetchall():
             errors.append(
@@ -261,8 +288,13 @@ class Migration(DiffMixin, BaseMigration):
             SELECT array_agg(v.id) AS ids
             FROM vote_t v
             JOIN option o ON o.id = v.option_id
+            JOIN poll p ON p.id = COALESCE(o.poll_id, o.used_as_global_option_in_poll_id)
             GROUP BY o.poll_id, v.user_token
-            HAVING COUNT(v.id) > 1 AND BOOL_OR(o.used_as_global_option_in_poll_id IS NOT NULL);
+            HAVING (
+                BOOL_AND(p.type != 'analog')
+                AND COUNT(v.id) > 1
+                AND BOOL_OR(o.used_as_global_option_in_poll_id IS NOT NULL)
+            );
             """)
         if entries := self.cursor.fetchall():
             errors.append(
@@ -270,48 +302,50 @@ class Migration(DiffMixin, BaseMigration):
                 f"Affected vote ids groups: {[entry['ids'] for entry in entries]}."
             )
 
-        # # One option and vote per single-option poll
-        # self.execute_query("""
-        #     SELECT DISTINCT(p.id)
-        #     FROM poll p
-        #     JOIN option_t o ON o.poll_id = p.id
-        #     WHERE (
-        #         (
-        #             p.content_object_id LIKE 'motion/%'
-        #             OR (
-        #                 p.content_object_id LIKE 'assignment/%'
-        #                 AND o.content_object_id LIKE 'poll_candidate_list/%'
-        #             )
-        #         )
-        #         AND CARDINALITY(p.option_ids) > 1
-        #     );
-        #     """)
-        # if entries := self.cursor.fetchall():
-        #     errors.append(
-        #         "Only one option should exist when poll/content_object_id collection is 'motion' or poll/content_object_id collection is 'assignment' and option/content_object_id collection is 'poll_candidate_list'.\n"
-        #         f"Affected poll ids: {[entry['id'] for entry in entries]}."
-        #     )
+        # One option and vote per single-option poll
+        self.execute_query("""
+            SELECT DISTINCT(p.id)
+            FROM poll p
+            JOIN option o ON p.id = COALESCE(o.poll_id, o.used_as_global_option_in_poll_id)
+            WHERE (
+                (
+                    p.content_object_id LIKE 'motion/%'
+                    OR (
+                        p.content_object_id LIKE 'assignment/%'
+                        AND o.content_object_id LIKE 'poll_candidate_list/%'
+                    )
+                )
+                AND CARDINALITY(p.option_ids) > 1
+            );
+            """)
+        if entries := self.cursor.fetchall():
+            errors.append(
+                "Only one option should exist when poll/content_object_id collection is 'motion' or poll/content_object_id collection is 'assignment' and option/content_object_id collection is 'poll_candidate_list'.\n"
+                f"Affected poll ids: {[entry['id'] for entry in entries]}."
+            )
 
-        # self.execute_query("""
-        #     SELECT array_agg(v.id) AS ids
-        #     FROM vote_t v
-        #     JOIN option_t o ON o.id = v.option_id
-        #     JOIN poll_t p ON p.id = o.poll_id
-        #     WHERE (
-        #         p.content_object_id LIKE 'motion/%'
-        #         OR (
-        #             p.content_object_id LIKE 'assignment/%'
-        #             AND o.content_object_id LIKE 'poll_candidate_list/%'
-        #         )
-        #     )
-        #     GROUP BY o.poll_id, v.user_token
-        #     HAVING COUNT(v.id) > 1;
-        #     """)
-        # if entries := self.cursor.fetchall():
-        #     errors.append(
-        #         "Only one vote per user should exist when poll/content_object_id collection is 'motion' or poll/content_object_id collection is 'assignment' and option/content_object_id collection is 'poll_candidate_list'.\n"
-        #         f"Affected vote ids groups: {[entry['ids'] for entry in entries]}."
-        #     )
+        self.execute_query("""
+            SELECT array_agg(v.id) AS ids
+            FROM vote_t v
+            JOIN option o ON o.id = v.option_id
+            JOIN poll_t p ON p.id = COALESCE(o.poll_id, o.used_as_global_option_in_poll_id)
+            WHERE (
+                p.type != 'analog' AND (
+                    p.content_object_id LIKE 'motion/%'
+                    OR (
+                        p.content_object_id LIKE 'assignment/%'
+                        AND o.content_object_id LIKE 'poll_candidate_list/%'
+                    )
+                )
+            )
+            GROUP BY o.poll_id, v.user_token
+            HAVING COUNT(v.id) > 1;
+            """)
+        if entries := self.cursor.fetchall():
+            errors.append(
+                "Only one vote per user should exist when poll/content_object_id collection is 'motion' or poll/content_object_id collection is 'assignment' and option/content_object_id collection is 'poll_candidate_list'.\n"
+                f"Affected vote ids groups: {[entry['ids'] for entry in entries]}."
+            )
 
         # vote/value
         if message := self._check_allowed_values(
@@ -323,14 +357,16 @@ class Migration(DiffMixin, BaseMigration):
         self.execute_query("""
             SELECT array_agg(v.id) AS ids
             FROM vote_t v
-            JOIN option_t o ON o.id = v.option_id
-            JOIN poll_t p ON p.id = o.poll_id
+            JOIN option o ON o.id = v.option_id
+            JOIN poll_t p ON p.id = COALESCE(o.poll_id, o.used_as_global_option_in_poll_id)
             WHERE (
-                p.content_object_id LIKE 'topic/%'
-                OR(
-                    p.content_object_id LIKE 'assignment/%'
-                    AND o.content_object_id LIKE 'user/%'
-                    AND p.max_votes_per_option <= 1
+                p.type != 'analog' AND (
+                    p.content_object_id LIKE 'topic/%'
+                    OR(
+                        p.content_object_id LIKE 'assignment/%'
+                        AND o.content_object_id LIKE 'user/%'
+                        AND p.max_votes_per_option <= 1
+                    )
                 )
             )
             GROUP BY o.poll_id, v.user_token
@@ -345,19 +381,19 @@ class Migration(DiffMixin, BaseMigration):
         # Fields that get merged for multi-option polls have same values
         for column in ["user_id", "delegated_user_id"]:
             self.execute_query(sql.SQL("""
-                    SELECT array_agg(v.id) AS ids
-                    FROM vote_t v
-                    JOIN option_t o ON o.id = v.option_id
-                    JOIN poll_t p ON p.id = o.poll_id
-                    WHERE (
-                        p.content_object_id LIKE 'topic/%'
-                        OR (
-                            p.content_object_id LIKE 'assignment/%'
-                            AND o.content_object_id LIKE 'user/%'
-                        )
+                SELECT array_agg(v.id) AS ids
+                FROM vote_t v
+                JOIN option o ON o.id = v.option_id
+                JOIN poll_t p ON p.id = COALESCE(o.poll_id, o.used_as_global_option_in_poll_id)
+                WHERE (
+                    p.content_object_id LIKE 'topic/%'
+                    OR (
+                        p.content_object_id LIKE 'assignment/%'
+                        AND o.content_object_id LIKE 'user/%'
                     )
-                    GROUP BY o.poll_id, v.user_token
-                    HAVING COUNT(DISTINCT(v.{column})) > 1;
+                )
+                GROUP BY o.poll_id, v.user_token
+                HAVING COUNT(DISTINCT(v.{column})) > 1;
                     """).format(column=sql.Identifier(column)))
             if entries := self.cursor.fetchall():
                 errors.append(
@@ -683,6 +719,9 @@ class Migration(DiffMixin, BaseMigration):
             {"allow_invalid": False, "allow_vote_split": False},
         )
 
+        self.execute_query(
+            "UPDATE option_m SET poll_id = used_as_global_option_in_poll_id WHERE poll_id IS NULL;"
+        )
         self.execute_query("ALTER TABLE poll_m ADD COLUMN config_type varchar(32);")
         self.execute_query("""
             UPDATE poll_m p
@@ -873,7 +912,7 @@ class Migration(DiffMixin, BaseMigration):
             [
                 entry["id"]
                 for entry in self.cursor.execute(
-                    "SELECT id FROM poll_m WHERE id = ANY(%s) and type != 'analog'",
+                    "SELECT id FROM poll_m WHERE id = ANY(%s) AND type != 'analog'",
                     (migrated_polls,),
                 ).fetchall()
             ],
@@ -1095,7 +1134,7 @@ class Migration(DiffMixin, BaseMigration):
                                     v.option_id::text,
                                     v.value
                                 )::text
-                            WHEN BOOL_OR(o.used_as_global_option_in_poll_id = o.poll_id)
+                            WHEN BOOL_OR(o.used_as_global_option_in_poll_id IS NOT NULL)
                                 THEN 'nota'
                             WHEN BOOL_OR(p.config_type = 'rating_score')
                                 THEN jsonb_object_agg(
