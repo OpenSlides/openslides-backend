@@ -2,6 +2,7 @@ from decimal import Decimal
 
 from psycopg.types.json import Jsonb
 
+from openslides_backend.permissions.management_levels import OrganizationManagementLevel
 from openslides_backend.shared.patterns import fqid_from_collection_and_id
 from tests.system.action.base import BaseActionTestCase
 
@@ -641,6 +642,99 @@ class UserAddToGroup(UserBaseSamlAccount):
             response.json["message"],
         )
 
+    def test_no_matched_committee(self) -> None:
+        self.base_no_matched_committee(use_super_admin=False)
+
+    def test_no_matched_committee_superadmin(self) -> None:
+        self.base_no_matched_committee(use_super_admin=True)
+
+    def base_no_matched_committee(self, use_super_admin: bool) -> None:
+        """Committee and orga level permissions still granted."""
+        self.set_models(
+            {
+                "organization/1": {
+                    "idm_organization_management_key": "orga_rights",
+                    "idm_committee_management_key": "committee_rights",
+                }
+            }
+        )
+        self.setup_idm_models()
+        response = self.request(
+            "user.save_sso_account",
+            {
+                "username": "admin_saml" if use_super_admin else "111",
+                "orga_rights": OrganizationManagementLevel.CAN_MANAGE_ORGANIZATION,
+                "committee_rights": "42, 4223",
+                "idpskeyforcommitteemembership": "1337",
+            },
+        )
+        self.assert_status_code(response, 200)
+        self.assert_model_not_exists("meeting_user/1")
+        self.assert_model_exists(
+            f"user/{1 if use_super_admin else 2}",
+            {
+                "organization_management_level": (
+                    OrganizationManagementLevel.SUPERADMIN
+                    if use_super_admin
+                    else OrganizationManagementLevel.CAN_MANAGE_ORGANIZATION
+                ),
+                "committee_management_ids": [60, 63],
+            },
+        )
+
+    def test_no_matched_group(self) -> None:
+        """
+        No groups added or removed no mapping applied.
+        Committee and orga level permission keys set in org but not sent by idp.
+        """
+        self.set_models(
+            {
+                "organization/1": {
+                    "idm_organization_management_key": "orga_rights",
+                    "idm_committee_management_key": "committee_rights",
+                }
+            }
+        )
+        self.set_user_groups(1, [4])
+        self.mappers = {
+            1: {"group_external_ids": ["Venusians"]},
+            2: {"group_external_ids": ["Venerians"]},
+        }
+        self.setup_idm_models()
+        response = self.request(
+            "user.save_sso_account",
+            {
+                "username": "111",
+                "member_number": "LV_Königholz",
+                "email": "holzi@holz.de",
+                "kv_member_number": "KV_Könighols",
+                "idpskeyforcommitteemembership": "42231337",
+            },
+        )
+        self.assert_status_code(response, 200)
+        self.assert_model_exists(
+            "meeting_user/1", {"group_ids": [4], "structure_level_ids": None}
+        )
+        self.assert_model_not_exists("meeting_user/2")
+
+    def test_meeting_disabled(self) -> None:
+        self.set_models({"meeting/1": {"enable_idm_matching": False}})
+        self.setup_idm_models()
+        response = self.request(
+            "user.save_sso_account",
+            {
+                "username": "111",
+                "member_number": "LV_Königholz",
+                "email": "holzi@holz.de",
+                "kv_member_number": "KV_Könighols",
+                "idpskeyforcommitteemembership": "42231337",
+            },
+        )
+        self.assert_status_code(response, 200)
+        self.assert_model_exists("meeting_user/1", {"meeting_id": 4})
+        self.assert_model_not_exists("meeting_user/2")
+
+    # TODO weight in Reihenfolge einfaktorieren
     def test_create_user_with_multi_membership(self) -> None:
         """
         Shows:
@@ -1198,6 +1292,7 @@ class UserAddToGroup(UserBaseSamlAccount):
         """
         Shows:
             * user stays in group 2
+            * user stays in structure_level 1 even though not mapped
             * second mapper is used in spite of allow_update being false since the user is not yet in 'Kreistag' meeting and the meeting_user will therefore be created.
         """
         self.set_user_groups(1, [5])
