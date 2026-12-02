@@ -249,3 +249,24 @@ class TestMigration103(BaseMigrationTestCase):
                             WHERE indexname = '{index}';
                         """).fetchone()
                     assert row == {"on_columns": index.split("_t_")[1]}
+
+                # Check correct primary keys not dropped
+                for pk in [
+                    "pk_nm_motion_identical_motion_ids_motion_t",
+                    "committee_t_pkey",
+                ]:
+                    self.assert_table_constraint_exists(curs, pk)
+
+                # Check indexes from schema not dropped
+                for index in [
+                    "idx_nm_committee_all_child_ids_committee_t_all_parent_id",
+                    "idx_nm_committee_all_child_ids_committee_t_all_child_id",
+                    "idx_gm_motion_recommendation_extension_reference_ids_t_m81631d0",
+                    "idx_gm_motion_recommendation_extension_reference_ids_t_r6488b59",
+                    "idx_gm_motion_recommendation_extension_reference_ids_t_r1489537",
+                    "idx_history_entry_t_model_id_user_id",
+                    "idx_history_entry_t_model_id_motion_id",
+                    "idx_history_entry_t_model_id_assignment_id",
+                    "idx_history_entry_t_position_id",
+                ]:
+                    self.assert_index_exists(curs, index)
