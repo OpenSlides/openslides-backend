@@ -9,6 +9,7 @@ import fastjsonschema
 from psycopg.sql import SQL
 
 from openslides_backend.permissions.management_levels import OrganizationManagementLevel
+from openslides_backend.services.database.commands import GetManyRequest
 from openslides_backend.shared.patterns import fqid_from_collection_and_id
 from openslides_backend.shared.typing import PartialModel
 from openslides_backend.shared.util import ONE_ORGANIZATION_FQID
@@ -72,6 +73,7 @@ class UserSaveSsoAccount(
     """
 
     user: dict[str, Any] = {}
+    created_user_id = 0
     saml_attr_mapping: dict[str, str]
     check_email_field = "email"
     model = User()
@@ -79,18 +81,10 @@ class UserSaveSsoAccount(
     skip_archived_meeting_check = True
 
     def validate_instance(self, instance: dict[str, Any]) -> None:
-        organization = self.datastore.get(
-            ONE_ORGANIZATION_FQID,
-            ["saml_enabled", "saml_attr_mapping"],
-            lock_result=False,
-        )
-        if not organization.get("saml_enabled"):
+        if not self.organization.get("saml_enabled"):
             raise ActionException(
                 "SingleSignOn is not enabled in OpenSlides configuration"
             )
-        self.saml_attr_mapping: dict[str, Any] = organization.get(
-            "saml_attr_mapping", dict()
-        )
         if not self.saml_attr_mapping or not isinstance(self.saml_attr_mapping, dict):
             raise ActionException(
                 "SingleSignOn field attributes are not configured in OpenSlides"
@@ -141,6 +135,82 @@ class UserSaveSsoAccount(
         """
         return instance
 
+    def unwrap_list(self, to_unwrap: list[Any] | Any) -> Any:
+        return (
+            to_unwrap[0]
+            if isinstance((to_unwrap), list) and len(to_unwrap)
+            else to_unwrap
+        )
+
+    def prefetch(self, action_data: ActionData) -> None:
+        self.organization = self.datastore.get(
+            ONE_ORGANIZATION_FQID,
+            [
+                "idm_identity_key",
+                "idm_committee_management_key",
+                "idm_organization_management_key",
+                "saml_attr_mapping",
+                "saml_enabled",
+            ],
+            lock_result=False,
+            use_changed_models=False,
+        )
+        self.saml_attr_mapping: dict[str, Any] = self.organization.get(
+            "saml_attr_mapping", dict()
+        )
+        if self.saml_attr_mapping:
+            payload_field = self.saml_attr_mapping["saml_id"]
+            if saml_id := self.unwrap_list(next(iter(action_data)).get(payload_field)):
+                users = self.datastore.filter(
+                    "user",
+                    FilterOperator("saml_id", "=", saml_id),
+                    [
+                        "id",
+                        "meeting_user_ids",
+                        "is_present_in_meeting_ids",
+                        "default_vote_weight",
+                        "gender_id",
+                        "committee_management_ids",
+                        "organization_management_level",
+                        *allowed_user_fields.values(),
+                    ],
+                )
+                if len(users) == 1:
+                    self.user = next(iter(users.values()))
+                elif len(users) == 0:
+                    self.user = {}
+                else:
+                    ActionException(
+                        f"More than one existing user found in database with saml_id {saml_id}"
+                    )
+
+    def prepare_action_data(self, action_data: ActionData) -> ActionData:
+        """Necessary to prevent id reservation in CreateAction's prepare_action_data"""
+        return action_data
+
+    def check_permissions(self, instance: dict[str, Any]) -> None:
+        pass
+
+    def create_events(self, instance: dict[str, Any]) -> Iterable[Event]:
+        """
+        delegated to execute_other_action
+        """
+        return []
+
+    def create_action_result_element(
+        self, instance: dict[str, Any]
+    ) -> ActionResultElement | None:
+        return {"user_id": instance["id"]}
+
+    def set_defaults(self, instance: dict[str, Any]) -> dict[str, Any]:
+        if "is_active" not in instance:
+            instance["is_active"] = True
+        if "is_physical_person" not in instance:
+            instance["is_physical_person"] = True
+        instance["can_change_own_password"] = False
+        instance["username"] = self.generate_usernames([instance.get("saml_id", "")])[0]
+        return instance
+
     def transform_to_base_instance(
         self, instance_old: dict[str, Any]
     ) -> dict[str, Any]:
@@ -154,35 +224,12 @@ class UserSaveSsoAccount(
                 and payload_field in instance_old
                 and model_field in allowed_user_fields
             ):
-                payload_value = (
-                    tx[0]
-                    if isinstance((tx := instance_old[payload_field]), list) and len(tx)
-                    else tx
-                )
+                payload_value = self.unwrap_list(instance_old[payload_field])
                 if payload_value not in (None, []):
                     instance[model_field] = payload_value
         return instance
 
-    def prepare_action_data(self, action_data: ActionData) -> ActionData:
-        """Necessary to prevent id reservation in CreateAction's prepare_action_data"""
-        return action_data
-
-    def check_permissions(self, instance: dict[str, Any]) -> None:
-        pass
-
     def provision_base_user(self, instance: dict[str, Any]) -> dict[str, Any]:
-        users = self.datastore.filter(
-            "user",
-            FilterOperator("saml_id", "=", instance["saml_id"]),
-            [
-                "id",
-                "meeting_user_ids",
-                "is_present_in_meeting_ids",
-                "default_vote_weight",
-                "gender_id",
-                *allowed_user_fields.values(),
-            ],
-        )
         if gender := instance.pop("gender", None):
             gender_dict = self.datastore.filter(
                 "gender",
@@ -210,64 +257,63 @@ class UserSaveSsoAccount(
         elif gender == "":
             instance["gender_id"] = None
 
-        if len(users) == 1:
+        if self.user:
             # User existed already.
-            self.user = next(iter(users.values()))
             instance = {k: v for k, v in instance.items() if v != self.user.get(k)}
             instance["id"] = self.user["id"]
 
             if len(instance) > 1:
                 # New orga level user data exists.
                 self.execute_other_action(UserUpdate, [instance])
-        elif len(users) == 0:
+        else:
             # New User
             instance = self.set_defaults(instance)
             response = self.execute_other_action(UserCreate, [instance])
             if response and response[0]:
-                # TODO macht das nicht die Logic zu meeting_user exist kaputt?
-                self.user = instance.copy()
-                self.user["id"] = response[0].get("id")
-        else:
-            ActionException(
-                f"More than one existing user found in database with saml_id {instance['saml_id']}"
-            )
+                self.created_user_id = cast(int, response[0].get("id"))
         return instance
 
-    def create_events(self, instance: dict[str, Any]) -> Iterable[Event]:
-        """
-        delegated to execute_other_action
-        """
-        return []
+    def set_committee_orga_level_permissions(
+        self, base_instance: PartialModel, instance: dict[str, Any]
+    ) -> PartialModel:
+        allowed_orga_management = [
+            OrganizationManagementLevel.CAN_MANAGE_ORGANIZATION,
+            OrganizationManagementLevel.CAN_MANAGE_USERS,
+        ]
+        if orga_level := OrganizationManagementLevel(
+            instance.get(self.organization.get("idm_organization_management_key", ""))
+        ):
+            if orga_level in allowed_orga_management:
+                if not self.user or orga_level > OrganizationManagementLevel(
+                    self.user.get("organization_management_level")
+                ):
+                    base_instance["organization_management_level"] = orga_level
+            else:
+                self.logger.debug(
+                    f"Malformed organization management level {orga_level}."
+                )
 
-    def create_action_result_element(
-        self, instance: dict[str, Any]
-    ) -> ActionResultElement | None:
-        return {"user_id": instance["id"]}
-
-    def set_defaults(self, instance: dict[str, Any]) -> dict[str, Any]:
-        if "is_active" not in instance:
-            instance["is_active"] = True
-        if "is_physical_person" not in instance:
-            instance["is_physical_person"] = True
-        instance["can_change_own_password"] = False
-        instance["username"] = self.generate_usernames([instance.get("saml_id", "")])[0]
-        return instance
-
-    def prefetch(self, action_data: ActionData) -> None:
-        self.organization = self.datastore.get(
-            ONE_ORGANIZATION_FQID,
-            [
-                "idm_identity_key",
-                "idm_committee_management_key",
-                "idm_organization_managment_key",
-            ],
-            lock_result=False,
-            use_changed_models=False,
+        committee_management_key = self.organization.get(
+            "idm_committee_management_key", ""
         )
+        if committee_management_list := instance.get(committee_management_key):
+            if isinstance(committee_management_list, str):
+                committee_management_list = committee_management_list.split(", ")
+            to_manage_committees = self.datastore.filter(
+                "committee",
+                FilterOperator("identity_key", "in", committee_management_list),
+                [],
+                lock_result=False,
+            )
+            if not base_instance.get("committee_management_ids"):
+                base_instance["committee_management_ids"] = []
+            base_instance["committee_management_ids"] += sorted(
+                set(to_manage_committees)
+                - set(base_instance["committee_management_ids"])
+            )
+        return base_instance
 
-    def match_committees(
-        self, instance: dict[str, Any], base_instance: dict[str, Any]
-    ) -> list[PartialModel]:
+    def match_committees(self, instance: dict[str, Any]) -> list[PartialModel]:
         """Matches all committees that the instances identity_attribute starts with."""
         identity_attribute = self.organization.get("idm_identity_key")
         if not identity_attribute:
@@ -282,21 +328,6 @@ class UserSaveSsoAccount(
         matched_committees = self.datastore.execute_custom_select(
             query, arguments=[identity_value]
         )
-        # TODO should the committee management be matched or can this be decided on orga level without matching restriction?
-        committee_management_key = self.organization.get(
-            "idm_committee_management_key", ""
-        )
-        if committee_management_list := instance.get(committee_management_key):
-            to_manage_committees = self.datastore.filter(
-                "committee",
-                And(
-                    FilterOperator("identity_key", "in", committee_management_list),
-                    FilterOperator("id", "in", list(matched_committees)),
-                ),
-                [],
-                lock_result=False,
-            )
-            base_instance["committee_management_ids"] = list(to_manage_committees)
         return matched_committees
 
     def resolve_conditions(
@@ -496,7 +527,9 @@ class UserSaveSsoAccount(
         # TODO this can be optimized heavily
         mu_instances = {
             meeting_id: {
-                "id": self.user["id"],  # used by UserUpdate
+                "id": (
+                    self.user["id"] if self.user else self.created_user_id
+                ),  # used by UserUpdate
                 "meeting_id": meeting_id,
                 "group_ids": (
                     [groups[0]["id"]]
@@ -510,21 +543,39 @@ class UserSaveSsoAccount(
             }
             for meeting_id, groups in groups_per_meeting.items()
         }
-        mappings = self.datastore.get_all("idm_mapping", [], lock_result=False)
-        for meeting_id, mapping_ids in mapping_ids_per_meeting.items():
-            mu_exists = bool(
-                self.user
-                and (
-                    mu_in_db := get_meeting_user(
-                        self.datastore,
-                        meeting_id,
-                        self.user["id"],
-                        ["group_ids", "structure_level_ids"],
-                    )
+        mappings = self.datastore.get_many(
+            [
+                GetManyRequest(
+                    "idm_mapping",
+                    list(
+                        {
+                            id_
+                            for elem in mapping_ids_per_meeting.values()
+                            for id_ in elem
+                        }
+                    ),
+                    [
+                        "idm_field",
+                        "os_field",
+                        "default_value",
+                        "override_default",
+                        "allow_update",
+                    ],
                 )
-            )
-            mu_instance = mu_instances[meeting_id]
-            if mu_in_db:
+            ],
+            lock_result=False,
+        )["idm_mapping"]
+        for meeting_id, mapping_ids in mapping_ids_per_meeting.items():
+            mu_instance: dict[str, Any] = mu_instances[meeting_id]
+            if self.user and (
+                mu_in_db := get_meeting_user(
+                    self.datastore,
+                    meeting_id,
+                    self.user["id"],
+                    ["group_ids", "structure_level_ids"],
+                )
+            ):
+                mu_exists = True
                 mu_instance["structure_level_ids"] = (
                     mu_in_db.get("structure_level_ids") or []
                 )
@@ -542,10 +593,11 @@ class UserSaveSsoAccount(
                     if mu_in_db["group_ids"]:
                         if instance_group_ids == {default_group_id}:
                             instance_group_ids = set()
-                        # mu_instance["group_ids"] = [gid for group_ids in [mu_in_db["group_ids"], sorted(instance_group_ids - db_group_ids)] for gid in group_ids if gid != default_group_id]
                         mu_instance["group_ids"] = mu_in_db["group_ids"] + sorted(
                             instance_group_ids - db_group_ids
                         )
+            else:
+                mu_exists = False
             for mapping_id in mapping_ids:
                 self.handle_idm_mapping(
                     mappings[mapping_id], instance, mu_instance, mu_exists
@@ -607,17 +659,9 @@ class UserSaveSsoAccount(
     def base_update_instance(self, instance: dict[str, Any]) -> PartialModel:
         base_instance = self.transform_to_base_instance(instance)
         base_instance = self.provision_base_user(base_instance)
-        allowed_orga_management = [
-            OrganizationManagementLevel.CAN_MANAGE_ORGANIZATION,
-            OrganizationManagementLevel.CAN_MANAGE_USERS,
-        ]
-        if orga_level := self.organization.get("idm_organization_managment_key"):
-            if orga_level in allowed_orga_management:
-                base_instance["organization_management_level"] = orga_level
-            else:
-                self.logger.debug(
-                    f"Malformed organization management level {orga_level}."
-                )
+        base_instance = self.set_committee_orga_level_permissions(
+            base_instance, instance
+        )
 
         # Meeting user provisioning
         if idm_mappers := self.datastore.get_all(
@@ -625,12 +669,12 @@ class UserSaveSsoAccount(
             ["condition_ids", "group_external_ids", "mapping_ids"],
             lock_result=False,
         ):
-            matched_committees = self.match_committees(instance, base_instance)
+            matched_committees = self.match_committees(instance)
             matched_mappers, to_match_groups = self.resolve_conditions(
                 instance, idm_mappers
             )
 
-            # filters meeting/sso_active
+            # filters meeting/enabled_idm_matching
             groups_per_meeting, mappings_per_meeting = self.match_meetings(
                 matched_committees, matched_mappers, list(to_match_groups)
             )
