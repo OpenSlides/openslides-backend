@@ -378,7 +378,7 @@ class MeetingUserMergeMixin(
         if len(
             bad_users := [
                 id_
-                for id_ in list(meeting_users.keys())
+                for id_ in meeting_users
                 if id_ in {*delegator_meeting_user_ids, *proxy_meeting_user_ids}
             ]
         ):
@@ -395,10 +395,8 @@ class MeetingUserMergeMixin(
         for meeting_user in meeting_users.values():
             if b_ids := list(
                 {
-                    *[
-                        *meeting_user.get("acting_ballot_ids", []),
-                        *meeting_user.get("represented_ballot_ids", []),
-                    ]
+                    *meeting_user.get("acting_ballot_ids", []),
+                    *meeting_user.get("represented_ballot_ids", []),
                 }
             ):
                 many_models = self.datastore.get_many(
