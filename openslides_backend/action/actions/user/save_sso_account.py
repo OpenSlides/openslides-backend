@@ -10,7 +10,6 @@ from psycopg.sql import SQL
 
 from openslides_backend.permissions.management_levels import OrganizationManagementLevel
 from openslides_backend.services.database.commands import GetManyRequest
-from openslides_backend.shared.patterns import fqid_from_collection_and_id
 from openslides_backend.shared.typing import PartialModel
 from openslides_backend.shared.util import ONE_ORGANIZATION_FQID
 
@@ -60,7 +59,6 @@ allowed_meeting_user_fields = [
 VOTE_WEIGHT_PATTERN = re.compile(r"^(\d\.|[1-9]\d*\.?)\d{0,6}$")
 
 
-# TODO rename also in auth service
 @register_action("user.save_sso_account", action_type=ActionType.STACK_INTERNAL)
 class UserSaveSsoAccount(
     EmailCheckMixin,
@@ -180,13 +178,9 @@ class UserSaveSsoAccount(
                 elif len(users) == 0:
                     self.user = {}
                 else:
-                    ActionException(
+                    raise ActionException(
                         f"More than one existing user found in database with saml_id {saml_id}"
                     )
-
-    def prepare_action_data(self, action_data: ActionData) -> ActionData:
-        """Necessary to prevent id reservation in CreateAction's prepare_action_data"""
-        return action_data
 
     def check_permissions(self, instance: dict[str, Any]) -> None:
         pass
@@ -360,7 +354,7 @@ class UserSaveSsoAccount(
         matched_committees: list[PartialModel],
         matched_mappers: list[PartialModel],
         to_match_groups: list[str],
-    ) -> tuple[dict[int, list[PartialModel]], dict[int, list[int]]]:
+    ) -> tuple[dict[int, dict[str, list[PartialModel] | int]], dict[int, list[int]]]:
         """
         Returns the groups matched per matched meeting plus the mapping ids per matched meeting.
         """
@@ -374,7 +368,7 @@ class UserSaveSsoAccount(
                 FilterOperator("enable_idm_matching", "=", True),
                 FilterOperator("id", "in", list(to_match_meetings)),
             ),
-            ["group_ids"],
+            ["default_group_id"],
             lock_result=False,
             use_changed_models=False,
         )
@@ -388,19 +382,23 @@ class UserSaveSsoAccount(
             lock_result=False,
             use_changed_models=False,
         )
-        groups_per_meeting = defaultdict(list)
+        groups_per_meeting: dict[int, dict[str, Any]] = {}
         for group in matched_groups.values():
-            groups_meeting_id = group["meeting_id"]
-            groups_per_meeting[groups_meeting_id].append(group)
-        mappings_per_meeting = defaultdict(list)
+            meeting = meetings[group["meeting_id"]]
+            entry = groups_per_meeting.setdefault(
+                group["meeting_id"],
+                {"groups": [], "default_group_id": meeting["default_group_id"]},
+            )
+            entry["groups"].append(group)
+        mappings_per_meeting: dict[int, list[int]] = defaultdict(list)
         for mapper in matched_mappers:
             for meeting_id, meetings_groups in groups_per_meeting.items():
                 if any(
                     group["external_id"] in mapper["group_external_ids"]
-                    for group in meetings_groups
+                    for group in meetings_groups["groups"]
                 ):
                     mappings_per_meeting[meeting_id].extend(
-                        mapper.get("mapping_ids", [])
+                        mapper.get("mapping_ids") or []
                     )
         return groups_per_meeting, mappings_per_meeting
 
@@ -518,32 +516,52 @@ class UserSaveSsoAccount(
                         f"No OpenSlides field {os_field} configured for idm mapping."
                     )
 
+    def resolve_group_ids(
+        self,
+        matched_groups: list[PartialModel],
+        default_group_id: int,
+        mu_in_db: dict[str, Any],
+    ) -> list[int]:
+        matched_ids = {group["id"] for group in matched_groups}
+        existing_ids = set(mu_in_db.get("group_ids") or [])
+        result = matched_ids | existing_ids
+        if len(result) > 1:
+            result.discard(default_group_id)
+        return sorted(result)
+
     def get_mapped_mu_data(
         self,
         instance: dict[str, Any],
-        groups_per_meeting: dict[int, list[PartialModel]],
+        groups_per_meeting: dict[int, dict[str, list[PartialModel] | int]],
         mapping_ids_per_meeting: dict[int, list[int]],
     ) -> dict[int, dict[str, Any]]:
         """Creates and returns a dict of meeting user instances per meeting id. Also creates missing structure levels."""
-        # TODO this can be optimized heavily
-        mu_instances = {
-            meeting_id: {
-                "id": (
-                    self.user["id"] if self.user else self.created_user_id
-                ),  # used by UserUpdate
+        mu_exists_per_meeting: dict[int, bool] = {}
+        mu_instances: dict[int, dict[str, Any]] = {}
+        for meeting_id, matched_groups in groups_per_meeting.items():
+            mu_in_db = {}
+            if self.user:
+                mu_in_db = (
+                    get_meeting_user(
+                        self.datastore,
+                        meeting_id,
+                        self.user["id"],
+                        ["group_ids", "structure_level_ids"],
+                    )
+                    or {}
+                )
+            mu_exists_per_meeting[meeting_id] = bool(mu_in_db)
+            mu_instances[meeting_id] = {
+                # id used by UserUpdate
+                "id": self.user["id"] if self.user else self.created_user_id,
                 "meeting_id": meeting_id,
-                "group_ids": (
-                    [groups[0]["id"]]
-                    if len(groups) == 1
-                    else [
-                        group["id"]
-                        for group in groups
-                        if not group.get("default_group_for_meeting_id")
-                    ]
+                "group_ids": self.resolve_group_ids(
+                    matched_groups["groups"],  # type: ignore [arg-type]
+                    matched_groups["default_group_id"],  # type: ignore [arg-type]
+                    mu_in_db,
                 ),
+                "structure_level_ids": (mu_in_db.get("structure_level_ids") or []),
             }
-            for meeting_id, groups in groups_per_meeting.items()
-        }
         mappings = self.datastore.get_many(
             [
                 GetManyRequest(
@@ -567,41 +585,12 @@ class UserSaveSsoAccount(
             lock_result=False,
         )["idm_mapping"]
         for meeting_id, mapping_ids in mapping_ids_per_meeting.items():
-            mu_instance: dict[str, Any] = mu_instances[meeting_id]
-            if self.user and (
-                mu_in_db := get_meeting_user(
-                    self.datastore,
-                    meeting_id,
-                    self.user["id"],
-                    ["group_ids", "structure_level_ids"],
-                )
-            ):
-                mu_exists = True
-                mu_instance["structure_level_ids"] = (
-                    mu_in_db.get("structure_level_ids") or []
-                )
-                if (db_group_ids := set(mu_in_db["group_ids"])) - (
-                    instance_group_ids := set(mu_instance["group_ids"])
-                ):
-                    default_group_id = self.datastore.get(
-                        fqid_from_collection_and_id("meeting", meeting_id),
-                        ["default_group_id"],
-                        lock_result=False,
-                        use_changed_models=False,
-                    )["default_group_id"]
-                    if default_group_id in db_group_ids:
-                        mu_in_db["group_ids"].remove(default_group_id)
-                    if mu_in_db["group_ids"]:
-                        if instance_group_ids == {default_group_id}:
-                            instance_group_ids = set()
-                        mu_instance["group_ids"] = mu_in_db["group_ids"] + sorted(
-                            instance_group_ids - db_group_ids
-                        )
-            else:
-                mu_exists = False
             for mapping_id in mapping_ids:
                 self.handle_idm_mapping(
-                    mappings[mapping_id], instance, mu_instance, mu_exists
+                    mappings[mapping_id],
+                    instance,
+                    mu_instances[meeting_id],
+                    mu_exists_per_meeting[meeting_id],
                 )
         return mu_instances
 
