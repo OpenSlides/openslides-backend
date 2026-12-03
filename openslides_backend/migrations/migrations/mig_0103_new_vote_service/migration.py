@@ -1315,7 +1315,9 @@ class Migration(DiffMixin, BaseMigration):
                                 ),
                                 ColumnDataSource(
                                     "allow_nota",
-                                    transformed_column_value=sql.Literal(True),
+                                    transformed_column_value=sql.SQL(
+                                        "(poll_m.global_option_id IS NOT NULL)"
+                                    ),
                                 ),
                             ],
                         ),
