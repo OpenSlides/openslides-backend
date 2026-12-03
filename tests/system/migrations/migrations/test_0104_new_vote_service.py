@@ -1656,7 +1656,9 @@ class TestMigration103(BaseMigrationTestCase):
         self._create_users_for_meeting([1, 2, 3], [1])
         self._create_users([21, 22, 23])
 
-        type_ = "analog" if is_analog_poll else "named"
+        type_: Literal["analog", "named", "pseudoanonymous", "cryptographic"] = (
+            "analog" if is_analog_poll else "named"
+        )
         polls_data = {
             # ----- Running poll, is_pseudoanonymized = False
             **self._get_motion_data(),
@@ -1822,7 +1824,7 @@ class TestMigration103(BaseMigrationTestCase):
             **self._get_vote_data(62, 38, "N", 1, 1),
             **self._get_vote_data(63, 38, "N", 2, 1),
             # ----- vote/value
-            **self._get_vote_data(64, 38, "no"),
+            **self._get_vote_data(64, 38, "no"),  # type: ignore
             # ----- split_vote_same_weight
             **self._get_poll_data(
                 poll_id=18,
@@ -1911,7 +1913,7 @@ class TestMigration103(BaseMigrationTestCase):
         if not is_analog_poll:
             expected_errors += (
                 "Only one vote per user should exist when poll/content_object_id collection is 'motion' or poll/content_object_id collection is 'assignment' and option/content_object_id collection is 'poll_candidate_list'.\n"
-                "Affected vote ids groups: [[60, 59], [62, 61]].\n\n"
+                "Affected vote ids groups: [[59, 60], [61, 62]].\n\n"
                 "When global option is selected, it must be the only selected option in a split vote.\n"
                 "Affected vote ids groups: [[52, 53]].\n\n"
             )
