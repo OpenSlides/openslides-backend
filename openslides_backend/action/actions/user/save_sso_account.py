@@ -352,6 +352,7 @@ class UserSaveSsoAccount(
             else:
                 mappers.append(idm_mapper)
                 group_ext_ids.update(idm_mapper["group_external_ids"])
+        mappers = sorted(mappers, key=lambda x: x.get("weight") or 10000)
         return mappers, group_ext_ids
 
     def match_meetings(
@@ -666,7 +667,7 @@ class UserSaveSsoAccount(
         # Meeting user provisioning
         if idm_mappers := self.datastore.get_all(
             "idm_mapper",
-            ["condition_ids", "group_external_ids", "mapping_ids"],
+            ["condition_ids", "group_external_ids", "mapping_ids", "weight"],
             lock_result=False,
         ):
             matched_committees = self.match_committees(instance)

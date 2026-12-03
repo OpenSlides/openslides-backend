@@ -494,8 +494,8 @@ class UserAddToGroup(UserBaseSamlAccount):
     def setUp(self) -> None:
         super().setUp()
         self.mappers = {
-            1: {"group_external_ids": ["Delegates"]},
-            2: {"group_external_ids": ["Admin", "Delegates"]},
+            1: {"group_external_ids": ["Delegates"], "weight": 10000},
+            2: {"group_external_ids": ["Admin", "Delegates"], "weight": 10000},
         }
         self.conditions = {
             1: {"idm_field": "member_number", "regex": "LV_.*", "mapper_id": 1},
@@ -590,17 +590,19 @@ class UserAddToGroup(UserBaseSamlAccount):
             "is_active": "is_active",
             "is_physical_person": "is_person",
         }
-        # TODO move to set_models
-        self.organization = {
-            "idm_identity_key": "idpskeyforcommitteemembership",
-            "saml_enabled": True,
-            "saml_attr_mapping": Jsonb(self.saml_attr_mapping),
-        }
-        self.create_meeting(meeting_data={"enable_idm_matching": True})
-        self.create_meeting(4, meeting_data={"enable_idm_matching": True})
+        self.create_meeting(
+            meeting_data={"enable_idm_matching": True, "default_group_id": 1}
+        )
+        self.create_meeting(
+            4, meeting_data={"enable_idm_matching": True, "default_group_id": 4}
+        )
         self.set_models(
             {
-                "organization/1": self.organization,
+                "organization/1": {
+                    "idm_identity_key": "idpskeyforcommitteemembership",
+                    "saml_enabled": True,
+                    "saml_attr_mapping": Jsonb(self.saml_attr_mapping),
+                },
                 "committee/60": {"identity_key": "42"},
                 "committee/63": {"identity_key": "4223"},
                 "group/1": {"external_id": "Default"},
@@ -609,8 +611,6 @@ class UserAddToGroup(UserBaseSamlAccount):
                 "group/4": {"external_id": "Default4"},
                 "group/5": {"external_id": "Delegates"},
                 "group/6": {"external_id": "@min"},
-                "meeting/1": {"external_id": "Landtag", "default_group_id": 1},
-                "meeting/4": {"external_id": "Kreistag", "default_group_id": 4},
                 "user/1": {"saml_id": "admin_saml"},
             }
         )
@@ -682,6 +682,40 @@ class UserAddToGroup(UserBaseSamlAccount):
             },
         )
 
+    def test_match_one_committee_many_meetings(self) -> None:
+        """Also tests multiple meetings per committee."""
+        self.create_meeting(7, {"committee_id": 63, "enable_idm_matching": True})
+        self.set_models(
+            {
+                "committee/60": {"identity_key": "1337"},
+                "group/8": {"external_id": "Delegates"},
+            }
+        )
+        self.setup_idm_models()
+        response = self.request(
+            "user.save_sso_account",
+            {
+                "username": "111",
+                "member_number": "LV_Königholz",
+                "email": "holzi@holz.de",
+                "kv_member_number": "KV_Könighols",
+                "idpskeyforcommitteemembership": "42231337",
+            },
+        )
+        self.assert_status_code(response, 200)
+        self.assert_model_exists(
+            "structure_level/1",
+            {"meeting_user_ids": [1], "name": "structure1", "meeting_id": 4},
+        )
+        self.assert_model_exists(
+            "structure_level/2",
+            {"meeting_user_ids": [2], "name": "structure1", "meeting_id": 7},
+        )
+        self.assert_model_not_exists("structure_level/3")
+        self.assert_model_exists("meeting_user/1", {"meeting_id": 4})
+        self.assert_model_exists("meeting_user/2", {"meeting_id": 7})
+        self.assert_model_not_exists("meeting_user/3")
+
     def test_no_matched_group(self) -> None:
         """
         No groups added or removed no mapping applied.
@@ -697,8 +731,8 @@ class UserAddToGroup(UserBaseSamlAccount):
         )
         self.set_user_groups(1, [4])
         self.mappers = {
-            1: {"group_external_ids": ["Venusians"]},
-            2: {"group_external_ids": ["Venerians"]},
+            1: {"group_external_ids": ["Venusians"], "weight": 10000},
+            2: {"group_external_ids": ["Venerians"], "weight": 10000},
         }
         self.setup_idm_models()
         response = self.request(
@@ -731,10 +765,14 @@ class UserAddToGroup(UserBaseSamlAccount):
             },
         )
         self.assert_status_code(response, 200)
+        self.assert_model_exists(
+            "structure_level/1",
+            {"meeting_user_ids": [1], "name": "structure1", "meeting_id": 4},
+        )
+        self.assert_model_not_exists("structure_level/2")
         self.assert_model_exists("meeting_user/1", {"meeting_id": 4})
         self.assert_model_not_exists("meeting_user/2")
 
-    # TODO weight in Reihenfolge einfaktorieren
     def test_create_user_with_multi_membership(self) -> None:
         """
         Shows:
@@ -751,7 +789,7 @@ class UserAddToGroup(UserBaseSamlAccount):
                 "participant_number": "MG_1254",
                 "kv_member_number": "KV_Könighols",
                 "kv_email": "hols@holz.de",
-                "participant_kv_number": "MG_1254",
+                "participant_kv_number": "MG_1575",
                 "kv_structure": "structure2",
                 "idp_commentary": "normal data used",
                 "vw": 42,
@@ -779,7 +817,7 @@ class UserAddToGroup(UserBaseSamlAccount):
                 "group_ids": [2, 3],
                 "structure_level_ids": [1, 2],
                 "vote_weight": Decimal(42),
-                "number": "MG_1254",
+                "number": "MG_1575",
                 "comment": "normal data used normal data used",
             },
         )
@@ -792,7 +830,7 @@ class UserAddToGroup(UserBaseSamlAccount):
                 "comment": "normal data used normal data used",
                 "structure_level_ids": [3, 4],
                 "vote_weight": Decimal(42),
-                "number": "MG_1254",
+                "number": "MG_1575",
             },
         )
         self.assert_model_exists(
@@ -818,6 +856,7 @@ class UserAddToGroup(UserBaseSamlAccount):
     def test_create_user_with_multi_membership_multi(self) -> None:
         """
         Shows:
+            * idm_mapper weight is respected
             * structure levels can be multiple values in concatenated, comma separated list string for:
                 * default values
                 * saml datas values
@@ -825,6 +864,8 @@ class UserAddToGroup(UserBaseSamlAccount):
             * multiple values can be repeated
             * vote weight accepts no leading zeros but integer as string
         """
+        self.mappers[1]["weight"] = 2
+        self.mappers[2]["weight"] = 1
         self.mappings[1]["idm_field"] = "use_default"
         self.mappings[1]["default_value"] = "structure3, structure4"
         self.setup_idm_models()
@@ -834,12 +875,12 @@ class UserAddToGroup(UserBaseSamlAccount):
                 "username": ["111"],
                 "member_number": "LV_Königholz",
                 "email": "holzi@holz.de",
-                "participant_number": "MG_1254",
+                "participant_number": "MG_1575",
                 "kv_member_number": "KV_Könighols",
                 "participant_kv_number": "MG_1254",
                 "kv_structure": "structure2, structure2, structure3",
-                "vw": "2",
-                "kv_vw": "042",
+                "vw": "042",
+                "kv_vw": "2",
                 "idpskeyforcommitteemembership": "42231337",
             },
         )
@@ -860,6 +901,7 @@ class UserAddToGroup(UserBaseSamlAccount):
                 "group_ids": [2, 3],
                 "meeting_id": 1,
                 "vote_weight": Decimal("2"),
+                "number": "MG_1575",
             },
         )
         self.assert_model_exists(
@@ -869,6 +911,7 @@ class UserAddToGroup(UserBaseSamlAccount):
                 "group_ids": [5],
                 "meeting_id": 4,
                 "vote_weight": Decimal("2"),
+                "number": "MG_1575",
             },
         )
         self.assert_model_exists(
