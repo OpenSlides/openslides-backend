@@ -336,7 +336,7 @@ class Migration(DiffMixin, BaseMigration):
             )
 
         self.execute_query("""
-            SELECT array_agg(v.id) AS ids
+            SELECT array_agg(v.id ORDER BY v.id) AS ids
             FROM vote_t v
             JOIN option o ON o.id = v.option_id
             JOIN poll_t p ON p.id = COALESCE(o.poll_id, o.used_as_global_option_in_poll_id)
@@ -360,7 +360,7 @@ class Migration(DiffMixin, BaseMigration):
 
         # Global option is the only selected option
         self.execute_query("""
-            SELECT array_agg(v.id) AS ids
+            SELECT array_agg(v.id ORDER BY v.id) AS ids
             FROM vote_t v
             JOIN option o ON o.id = v.option_id
             JOIN poll p ON p.id = COALESCE(o.poll_id, o.used_as_global_option_in_poll_id)
@@ -385,7 +385,7 @@ class Migration(DiffMixin, BaseMigration):
 
         # Same weight per user_token + poll_id for selection and rating-approval polls
         self.execute_query("""
-            SELECT array_agg(v.id) AS ids
+            SELECT array_agg(v.id ORDER BY v.id) AS ids
             FROM vote_t v
             JOIN option o ON o.id = v.option_id
             JOIN poll_t p ON p.id = COALESCE(o.poll_id, o.used_as_global_option_in_poll_id)
@@ -411,7 +411,7 @@ class Migration(DiffMixin, BaseMigration):
         # Fields that get merged for multi-option polls have same values
         for column in ["user_id", "delegated_user_id"]:
             self.execute_query(sql.SQL("""
-                SELECT array_agg(v.id) AS ids
+                SELECT array_agg(v.id ORDER BY v.id) AS ids
                 FROM vote_t v
                 JOIN option o ON o.id = v.option_id
                 JOIN poll_t p ON p.id = COALESCE(o.poll_id, o.used_as_global_option_in_poll_id)
