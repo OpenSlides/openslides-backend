@@ -320,7 +320,7 @@ class IdmSaveUser(
                 f"Data for identity management key {identity_attribute} not sent by IDP."
             )
         query = SQL(
-            "id, meeting_ids FROM committee " "WHERE %s ILIKE identity_key || '%%'"
+            "id, meeting_ids FROM committee WHERE %s ILIKE identity_key || '%%'"
         )
         matched_committees = self.datastore.execute_custom_select(
             query, arguments=[identity_value]
