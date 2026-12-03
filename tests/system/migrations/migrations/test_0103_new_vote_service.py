@@ -1648,203 +1648,291 @@ class TestMigration103(BaseMigrationTestCase):
             }
         )
 
-    def test_check_prerequisites(self) -> None:
+    def base_test_check_prerequisites(self, is_analog_poll: bool) -> None:
         meeting_data: dict[FullQualifiedId, PartialModel] = self._get_meeting_data()
 
         self.set_up_organization()
         self.create_entries(meeting_data)
         self._create_users_for_meeting([1, 2, 3], [1])
         self._create_users([21, 22, 23])
+
+        type_ = "analog" if is_analog_poll else "named"
         polls_data = {
-            # # --------- Running poll
-            # **self._get_motion_data(),
-            # **self._get_poll_data(
-            #     poll_id=1, content_object_id="motion/1", state="started"
-            # ),
-            # ----------- Incorrect onehundred_percent_base + (for selection polls) pollmethod
-            # # Motion
-            **self._get_motion_data(2),
+            # ----- Running poll, is_pseudoanonymized = False
+            **self._get_motion_data(),
+            **self._get_poll_data(
+                poll_id=1,
+                content_object_id="motion/1",
+                type_="analog" if is_analog_poll else "pseudoanonymous",
+                state="started",
+            ),
             **self._get_poll_data(
                 poll_id=2,
-                content_object_id="motion/2",
-                onehundred_percent_base="Y",
+                content_object_id="motion/1",
+                type_="analog" if is_analog_poll else "cryptographic",
+                state="started",
             ),
-            # # Assignment with poll_candidate_list
-            **self._get_assignment_data(),
+            # ----- Incorrect onehundred_percent_base + (for selection polls) pollmethod
+            # Motion
             **self._get_poll_data(
                 poll_id=3,
-                content_object_id="assignment/1",
+                content_object_id="motion/1",
+                type_=type_,
                 onehundred_percent_base="Y",
             ),
-            "poll_candidate_list/1": {"meeting_id": 1},
-            **self._get_option_data(1, 3, "poll_candidate_list/1"),
-            # # Topic
-            **self._get_topic_data(),
+            # Assignment with poll_candidate_list
+            **self._get_assignment_data(),
             **self._get_poll_data(
                 poll_id=4,
+                content_object_id="assignment/1",
+                type_=type_,
+                onehundred_percent_base="N",
+            ),
+            "poll_candidate_list/1": {"meeting_id": 1},
+            **self._get_option_data(1, 4, "poll_candidate_list/1"),
+            # Topic
+            **self._get_topic_data(),
+            **self._get_poll_data(
+                poll_id=5,
                 content_object_id="topic/1",
+                type_=type_,
                 pollmethod="YN",
                 onehundred_percent_base="YN",
             ),
-            # # Assignment with max_votes_per_option > 1
-            **self._get_assignment_data(2),
-            **self._get_poll_data(
-                poll_id=5,
-                content_object_id="assignment/2",
-                pollmethod="YNA",
-                onehundred_percent_base="YNA",
-                extra_data={"max_votes_per_option": 2},
-            ),
-            **self._get_option_data(3, 5, "user/1"),
-            # # Assignment with global options
-            **self._get_assignment_data(3),
+            # Assignment with max_votes_per_option > 1
             **self._get_poll_data(
                 poll_id=6,
-                content_object_id="assignment/3",
+                content_object_id="assignment/1",
+                type_=type_,
                 pollmethod="YNA",
-                onehundred_percent_base="YNA",
-                extra_data={"global_option_id": 4, "global_no": True},
+                onehundred_percent_base="YN",
+                extra_data={"max_votes_per_option": 2},
             ),
-            **self._get_option_data(4, 6, "user/1"),
-            # # Assignment - other
-            **self._get_assignment_data(4),
+            **self._get_option_data(2, 6, "user/1"),
+            # Assignment with selection
             **self._get_poll_data(
                 poll_id=7,
-                content_object_id="assignment/4",
+                content_object_id="assignment/1",
+                type_=type_,
+                pollmethod="Y",
+                onehundred_percent_base="YNA",
+            ),
+            **self._get_option_data(3, 7, "user/1"),
+            # Assignment - other
+            **self._get_poll_data(
+                poll_id=8,
+                content_object_id="assignment/1",
+                type_=type_,
+                pollmethod="YN",
                 onehundred_percent_base="Y",
             ),
-            **self._get_option_data(5, 7, "user/1"),
-            # # ------------- options
-            # # Invalid option/content_object_id
-            # # # Motion
-            # **self._get_motion_data(),
-            # **self._get_poll_data(
-            #     poll_id=1,
-            #     content_object_id="motion/1",
-            # ),
-            # **self._get_option_data(10, 1, "user/1"),
-            # # # Assignment
-            # **self._get_assignment_data(),
-            # **self._get_poll_data(
-            #     poll_id=2,
-            #     content_object_id="assignment/1",
-            # ),
-            # **self._get_option_data(20, 2, "motion/1"),
-            # **self._get_assignment_data(2),
-            # **self._get_poll_data(
-            #     poll_id=3,
-            #     content_object_id="assignment/2",
-            # ),
-            # # Invalid option/text
-            # # # Topic
-            # **self._get_topic_data(),
-            # **self._get_poll_data(
-            #     poll_id=4,
-            #     content_object_id="topic/1",
-            # ),
-            # **self._get_option_data(30, 4, "motion/1"),
-            # # ----------------- global_option
-            # # Missing global option on global_yes/global_no = True
-            # **self._get_motion_data(),
-            # **self._get_poll_data(
-            #     poll_id=1,
-            #     content_object_id="motion/1",
-            #     extra_data={"global_yes": True},
-            # ),
-            # # option/poll_id != option/used_as_global_option_in_poll_id
-            # **self._get_motion_data(2),
-            # **self._get_poll_data(
-            #     poll_id=2,
-            #     content_object_id="motion/2",
-            #     extra_data={"global_option_id": 20},
-            # ),
-            # **self._get_option_data(20, 1, "motion/1"),
-            # # (split-)vote for regular and global option
-            # **self._get_assignment_data(),
-            # **self._get_poll_data(
-            #     poll_id=3,
-            #     content_object_id="assignment/1",
-            #     extra_data={
-            #         "global_yes": True,
-            #         "global_option_id": 32,
-            #         "max_votes_amount": 3,
-            #         "max_votes_per_option": 2,
-            #     },
-            # ),
-            # **self._get_option_data(30, 3, "user/1"),
-            # **self._get_option_data(31, 3, "user/2"),
-            # **self._get_option_data(32, 3, text="Nota-Oprion"),
-            # **self._get_vote_data(50, 30, "Y", 1),
-            # **self._get_vote_data(51, 31, "Y", 1),
-            # **self._get_vote_data(52, 30, "Y", 2),
-            # **self._get_vote_data(53, 32, "Y", 2),
-            # # ----------------- single option polls
-            # # Multiple options
-            # **self._get_motion_data(),
-            # **self._get_motion_data(2),
-            # **self._get_poll_data(
-            #     poll_id=1,
-            #     content_object_id="motion/1",
-            # ),
-            # **self._get_option_data(10, 1, "motion/1"),
-            # **self._get_option_data(20, 1, "motion/2"),
-            # # Multiple votes
-            # **self._get_assignment_data(),
-            # **self._get_poll_data(
-            #     poll_id=2,
-            #     content_object_id="assignment/1",
-            # ),
-            # "poll_candidate_list/1": {"meeting_id": 1},
-            # **self._get_option_data(30, 2, "poll_candidate_list/1"),
-            # **self._get_vote_data(1, 30, "Y", 1, 1),
-            # **self._get_vote_data(2, 30, "N", 1, 1),
-            # **self._get_vote_data(3, 30, "N", 2, 1),
-            # # ----------------- vote/value
-            # **self._get_motion_data(),
-            # **self._get_poll_data(
-            #     poll_id=1,
-            #     content_object_id="motion/1",
-            # ),
-            # **self._get_option_data(10, 1, "motion/1"),
-            # **self._get_vote_data(38, 10, "no"),
-            # # ----------------- split_vote_same_weight
-            # **self._get_topic_data(),
-            # **self._get_poll_data(
-            #     poll_id=1,
-            #     content_object_id="topic/1",
-            # ),
-            # **self._get_option_data(10, 1,  text="Option 10"),
-            # **self._get_option_data(20, 1,  text="Option 20"),
-            # **self._get_vote_data(38, 10, "Y", 1, 1, 1),
-            # **self._get_vote_data(39, 20, "N", 1, 2, 1),
-            # **self._get_vote_data(40, 10, "Y", 2),
-            # **self._get_vote_data(41, 20, "N", 2),
-            # **self._get_vote_data(42, 10, "Y", 3, 3, 2),
-            # **self._get_vote_data(43, 20, "N", 3, 3, 2),
-            # **self._get_vote_data(44, 20, "A", 3, 3, 3),
-            # # ----------------- split_vote_same_users
-            # **self._get_topic_data(),
-            # **self._get_poll_data(
-            #     poll_id=1,
-            #     content_object_id="topic/1",
-            # ),
-            # **self._get_option_data(10, 1, text="Option 10"),
-            # **self._get_vote_data(38, 10, "Y", 1, 1, user_token="pseudo-token-10-1"),
-            # **self._get_vote_data(39, 10, "N", 1, 2, user_token="pseudo-token-10-1"),
-            # **self._get_vote_data(40, 10, "Y", 2, 1, user_token="pseudo-token-10-2"),
-            # **self._get_vote_data(41, 10, "N", 3, 1, user_token="pseudo-token-10-2"),
-            # **self._get_vote_data(42, 10, "Y", 2, 1, user_token="pseudo-token-10-3"),
-            # **self._get_vote_data(43, 10, "N", 3, 1, user_token="pseudo-token-10-3"),
-            # **self._get_vote_data(44, 10, "A", 3, 2, user_token="pseudo-token-10-3"),
+            **self._get_option_data(4, 8, "user/1"),
+            # ----- options
+            # Option not linked to poll
+            **self._get_option_data(
+                9, 11, text="Wild option", extra_data={"poll_id": None}
+            ),
+            # Invalid option/content_object_id
+            # # Motion
+            **self._get_poll_data(
+                poll_id=9,
+                content_object_id="motion/1",
+                type_=type_,
+            ),
+            **self._get_option_data(5, 9, "user/1"),
+            "poll_candidate_list/5": {"meeting_id": 1},
+            **self._get_option_data(151, 9, "poll_candidate_list/5"),
+            **self._get_option_data(152, 9),
+            # # Assignment
+            **self._get_poll_data(
+                poll_id=10,
+                content_object_id="assignment/1",
+                type_=type_,
+            ),
+            **self._get_option_data(6, 10, "motion/1"),
+            **self._get_option_data(7, 10),
+            # Invalid option/text
+            # # Topic
+            **self._get_poll_data(
+                poll_id=11,
+                content_object_id="topic/1",
+                type_=type_,
+            ),
+            **self._get_option_data(8, 11, "motion/1"),
+            **self._get_option_data(108, 11),
+            # ----- global_option
+            # Missing global option on global_yes/global_no = True
+            **self._get_poll_data(
+                poll_id=12,
+                content_object_id="motion/1",
+                type_=type_,
+                extra_data={"global_yes": True},
+            ),
+            # option/poll_id != option/used_as_global_option_in_poll_id
+            **self._get_poll_data(
+                poll_id=13,
+                content_object_id="motion/1",
+                type_=type_,
+                extra_data={"global_option_id": 20},
+            ),
+            **self._get_option_data(20, 3, "motion/1"),
+            # (split-)vote for regular and global option
+            **self._get_poll_data(
+                poll_id=14,
+                content_object_id="assignment/1",
+                type_=type_,
+                extra_data={
+                    "global_yes": True,
+                    "global_option_id": 32,
+                    "max_votes_amount": 3,
+                    "max_votes_per_option": 2,
+                },
+            ),
+            **self._get_option_data(30, 14, "user/1"),
+            **self._get_option_data(31, 14, "user/2"),
+            **self._get_option_data(32, 14, text="Nota-Option"),
+            **self._get_vote_data(50, 30, "Y", 1),
+            **self._get_vote_data(51, 31, "Y", 1),
+            **self._get_vote_data(52, 30, "Y", 2),
+            **self._get_vote_data(53, 32, "Y", 2),
+            # ----- single option polls: multiple options + multiple votes per user
+            # # Motion
+            **self._get_motion_data(7),
+            **self._get_poll_data(
+                poll_id=15,
+                content_object_id="motion/7",
+                type_=type_,
+            ),
+            # TODO: Also: mismatch
+            **self._get_option_data(35, 15, "motion/7"),
+            **self._get_option_data(36, 15, "motion/1"),
+            **self._get_vote_data(58, 35, "Y", 2, 1),
+            **self._get_vote_data(59, 35, "Y", 1, 1),
+            **self._get_vote_data(60, 35, "N", 1, 1),
+            # # Assignment
+            **self._get_poll_data(
+                poll_id=16,
+                content_object_id="assignment/1",
+                type_=type_,
+            ),
+            "poll_candidate_list/2": {"meeting_id": 1},
+            **self._get_option_data(38, 16, "poll_candidate_list/2"),
+            **self._get_option_data(39, 16, "user/1"),
+            **self._get_vote_data(61, 38, "Y", 1, 1),
+            **self._get_vote_data(62, 38, "N", 1, 1),
+            **self._get_vote_data(63, 38, "N", 2, 1),
+            # ----- vote/value
+            **self._get_vote_data(64, 38, "no"),
+            # ----- split_vote_same_weight
+            **self._get_poll_data(
+                poll_id=18,
+                content_object_id="topic/1",
+                type_=type_,
+            ),
+            **self._get_option_data(40, 18, text="Option 10"),
+            **self._get_option_data(41, 18, text="Option 20"),
+            **self._get_vote_data(68, 40, "Y", 1, 1, 1),
+            **self._get_vote_data(69, 41, "N", 1, 2, 1),
+            **self._get_vote_data(70, 40, "Y", 2),
+            **self._get_vote_data(71, 41, "N", 2),
+            **self._get_vote_data(72, 40, "Y", 3, 3, 2),
+            **self._get_vote_data(73, 41, "N", 3, 3, 2),
+            **self._get_vote_data(74, 41, "A", 3, 3, 3),
+            # ----- split_vote_same_users
+            **self._get_poll_data(
+                poll_id=19,
+                content_object_id="topic/1",
+                type_=type_,
+            ),
+            **self._get_option_data(42, 19, text="Option 10"),
+            **self._get_vote_data(78, 42, "Y", 1, 1, user_token="pseudo-token-10-1"),
+            **self._get_vote_data(79, 42, "N", 1, 2, user_token="pseudo-token-10-1"),
+            **self._get_vote_data(80, 42, "Y", 2, 1, user_token="pseudo-token-10-2"),
+            **self._get_vote_data(81, 42, "N", 3, 1, user_token="pseudo-token-10-2"),
+            **self._get_vote_data(82, 42, "Y", 2, 1, user_token="pseudo-token-10-3"),
+            **self._get_vote_data(83, 42, "N", 3, 1, user_token="pseudo-token-10-3"),
+            **self._get_vote_data(84, 42, "A", 3, 2, user_token="pseudo-token-10-3"),
         }
-
+        # TODO: Add test for motion mismatch
         self.create_entries(polls_data)
 
-        manager = self.create_migration_manager()
+        result = self.make_migration_request(self.create_migration_manager())
+        assert (
+            result["status"] == MigrationState.MIGRATION_FAILED
+        ), "Expected pre-checks to fail"
 
-        self.run_pre_checks(manager)
-        result = self.get_stats(manager)["stats"]
-        if result["status"] == MigrationState.MIGRATION_FAILED:
-            raise BadCodingException(
-                f"Migration failed with message: {result['exception']}."
+        expected_errors = (
+            "Pre check for migration 0103_new_vote_service failed.\n"
+            "Some entries contain forbidden values and can not be migrated:\n\n"
+            "Invalid values in poll/state for ids: [1, 2].\n"
+            "Value must be one of: ['created', 'finished', 'published'].\n"
+            "Found invalid values: ['started'].\n\n"
+        )
+        if not is_analog_poll:
+            expected_errors += (
+                "Polls with types 'pseudoanonymous' and 'cryptographic' must have is_pseudoanonymized = 't'.\n"
+                "Affected option ids: [1, 2].\n\n"
             )
+        expected_errors += (
+            "Invalid values in poll/onehundred_percent_base for ids: [3, 4, 8].\n"
+            "Value must be one of: ['YN', 'YNA', 'valid', 'cast', 'entitled', 'entitled_present', 'disabled'].\n"
+            "Found invalid values: ['Y', 'N'].\n\n"
+            "Invalid values in poll/onehundred_percent_base for ids: [5].\n"
+            "Value must be one of: ['Y', 'N'].\n"
+            "Found invalid values: ['YN'].\n\n"
+            "Invalid values in poll/onehundred_percent_base for ids: [6].\n"
+            "Value must be one of: ['Y', 'valid', 'cast', 'entitled', 'entitled_present', 'disabled'].\n"
+            "Found invalid values: ['YN'].\n\n"
+            "Invalid values in poll/onehundred_percent_base for ids: [7].\n"
+            "Value must be one of: ['Y', 'N', 'valid', 'cast', 'entitled', 'entitled_present', 'disabled'].\n"
+            "Found invalid values: ['YNA'].\n\n"
+            "Invalid values in poll/pollmethod for ids: [5].\n"
+            "Value must be one of: ['Y', 'N'].\n"
+            "Found invalid values: ['YN'].\n\n"
+            "Either poll_id or used_as_global_option_in_poll_id must be defined for an option.\n"
+            "Affected option ids: [9].\n\n"
+            "Invalid option/content_object_id: collection must be 'motion' if collection of poll/content_object_id is 'motion'.\n"
+            "Affected option ids: [5, 151, 152].\n\n"
+            "Invalid option/content_object_id: collection must be 'user' or 'poll_candidate_list' if collection of poll/content_object_id is 'assignment'.\n"
+            "Affected option ids: [6, 7].\n\n"
+            "Invalid option/text: can not be empty if collection of poll/content_object_id is 'topic'.\n"
+            "Affected option ids: [8, 108].\n\n"
+            "poll/global_yes or poll/global_no can be set to 'True' only if poll/global_option_id is defined.\n"
+            "Affected poll ids: [12].\n\n"
+            "option/used_as_global_option_in_poll_id must be equal to option/poll_id or Null.\n"
+            "Affected option ids: [20].\n\n"
+        )
+        expected_errors += (
+            "poll and option content_object_id must match for the motion polls.\n"
+            "Affected option ids: [36].\n\n"
+            "Only one option should exist when poll/content_object_id collection is 'motion' or poll/content_object_id collection is 'assignment' and option/content_object_id collection is 'poll_candidate_list'.\n"
+            "Affected poll ids: [9, 15, 16].\n\n"
+        )
+        if not is_analog_poll:
+            expected_errors += (
+                "Only one vote per user should exist when poll/content_object_id collection is 'motion' or poll/content_object_id collection is 'assignment' and option/content_object_id collection is 'poll_candidate_list'.\n"
+                "Affected vote ids groups: [[60, 59], [62, 61]].\n\n"
+                "When global option is selected, it must be the only selected option in a split vote.\n"
+                "Affected vote ids groups: [[52, 53]].\n\n"
+            )
+        expected_errors += (
+            "Invalid values in vote/value for ids: [64].\n"
+            "Value must be one of: ['Y', 'N', 'A'].\n"
+            "Found invalid values: ['no']."
+        )
+        if not is_analog_poll:
+            expected_errors += (
+                "\n\nAll parts of a split vote must have the same weight.\n"
+                "Affected vote ids groups: [[72, 73, 74]].\n\n"
+                "vote/user_id must be the same for all the votes with the same poll_id + user_token. \n"
+                "Affected vote ids groups: [[80, 81], [82, 84, 83]].\n\n"
+                "vote/delegated_user_id must be the same for all the votes with the same poll_id + user_token. \n"
+                "Affected vote ids groups: [[78, 79], [83, 82, 84]]."
+            )
+        assert result["exception"] == expected_errors
+
+    def test_check_prerequisites_all_errors(self) -> None:
+        self.base_test_check_prerequisites(False)
+
+    def test_check_prerequisites_analog(self) -> None:
+        self.base_test_check_prerequisites(True)

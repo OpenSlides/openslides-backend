@@ -120,6 +120,16 @@ class Migration(DiffMixin, BaseMigration):
         ):
             errors.append(message)
 
+        # poll/is_pseudoanonymized
+        self.execute_query(
+            "SELECT id FROM poll_t WHERE type IN ('pseudoanonymous', 'cryptographic') AND is_pseudoanonymized = 'f';"
+        )
+        if entries := self.cursor.fetchall():
+            errors.append(
+                "Polls with types 'pseudoanonymous' and 'cryptographic' must have is_pseudoanonymized = 't'.\n"
+                f"Affected option ids: {[entry['id'] for entry in entries]}."
+            )
+
         # onehundred_percent_base by poll type
         for poll_filter, allowed_bases, option_filter_query in (
             (
@@ -214,7 +224,10 @@ class Migration(DiffMixin, BaseMigration):
             WHERE (
                 o.used_as_global_option_in_poll_id IS NULL
                 AND p.content_object_id LIKE 'motion/%'
-                AND o.content_object_id NOT LIKE 'motion/%'
+                AND (
+                    o.content_object_id IS NULL
+                    OR o.content_object_id NOT LIKE 'motion/%'
+                )
             );
             """)
         if entries := self.cursor.fetchall():
@@ -230,9 +243,12 @@ class Migration(DiffMixin, BaseMigration):
             WHERE (
                 p.content_object_id LIKE 'assignment/%'
                 AND o.used_as_global_option_in_poll_id IS NULL
-                AND NOT (
-                    o.content_object_id LIKE 'user/%'
-                    OR o.content_object_id LIKE 'poll_candidate_list/%'
+                AND (
+                    o.content_object_id IS NULL
+                    OR NOT (
+                        o.content_object_id LIKE 'user/%'
+                        OR o.content_object_id LIKE 'poll_candidate_list/%'
+                    )
                 )
             );
             """)
@@ -283,23 +299,21 @@ class Migration(DiffMixin, BaseMigration):
                 f"Affected option ids: {[entry['id'] for entry in entries]}."
             )
 
-        # Global option is the only selected option
+        # Matching content_object_id for poll and option in motion polls
         self.execute_query("""
-            SELECT array_agg(v.id) AS ids
-            FROM vote_t v
-            JOIN option o ON o.id = v.option_id
-            JOIN poll p ON p.id = COALESCE(o.poll_id, o.used_as_global_option_in_poll_id)
-            GROUP BY o.poll_id, v.user_token
-            HAVING (
-                BOOL_AND(p.type != 'analog')
-                AND COUNT(v.id) > 1
-                AND BOOL_OR(o.used_as_global_option_in_poll_id IS NOT NULL)
+            SELECT DISTINCT(o.id)
+            FROM poll p
+            JOIN option o ON p.id = COALESCE(o.poll_id, o.used_as_global_option_in_poll_id)
+            WHERE (
+                p.content_object_id LIKE 'motion/%'
+                AND o.content_object_id LIKE 'motion/%'
+                AND p.content_object_id != o.content_object_id
             );
             """)
         if entries := self.cursor.fetchall():
             errors.append(
-                "When global option is selected, it must be the only selected option in a split vote.\n"
-                f"Affected vote ids groups: {[entry['ids'] for entry in entries]}."
+                "poll and option content_object_id must match for the motion polls.\n"
+                f"Affected option ids: {[entry['id'] for entry in entries]}."
             )
 
         # One option and vote per single-option poll
@@ -347,6 +361,25 @@ class Migration(DiffMixin, BaseMigration):
                 f"Affected vote ids groups: {[entry['ids'] for entry in entries]}."
             )
 
+        # Global option is the only selected option
+        self.execute_query("""
+            SELECT array_agg(v.id) AS ids
+            FROM vote_t v
+            JOIN option o ON o.id = v.option_id
+            JOIN poll p ON p.id = COALESCE(o.poll_id, o.used_as_global_option_in_poll_id)
+            GROUP BY o.poll_id, v.user_token
+            HAVING (
+                BOOL_AND(p.type != 'analog')
+                AND COUNT(v.id) > 1
+                AND BOOL_OR(o.used_as_global_option_in_poll_id IS NOT NULL)
+            );
+            """)
+        if entries := self.cursor.fetchall():
+            errors.append(
+                "When global option is selected, it must be the only selected option in a split vote.\n"
+                f"Affected vote ids groups: {[entry['ids'] for entry in entries]}."
+            )
+
         # vote/value
         if message := self._check_allowed_values(
             "vote", "value", ["Y", "N", "A"], False
@@ -386,10 +419,12 @@ class Migration(DiffMixin, BaseMigration):
                 JOIN option o ON o.id = v.option_id
                 JOIN poll_t p ON p.id = COALESCE(o.poll_id, o.used_as_global_option_in_poll_id)
                 WHERE (
-                    p.content_object_id LIKE 'topic/%'
-                    OR (
-                        p.content_object_id LIKE 'assignment/%'
-                        AND o.content_object_id LIKE 'user/%'
+                    p.type != 'analog' AND (
+                        p.content_object_id LIKE 'topic/%'
+                        OR (
+                            p.content_object_id LIKE 'assignment/%'
+                            AND o.content_object_id LIKE 'user/%'
+                        )
                     )
                 )
                 GROUP BY o.poll_id, v.user_token
@@ -1418,7 +1453,7 @@ class Migration(DiffMixin, BaseMigration):
             return (
                 f"Invalid values in {collection}/{column} for ids: {ids}.\n"
                 f"Value must be one of: {allowed_values}.\n"
-                f"Found invalid values: {found_invalid_values}.\n"
+                f"Found invalid values: {found_invalid_values}."
             )
         return None
 
