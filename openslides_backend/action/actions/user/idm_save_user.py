@@ -59,8 +59,8 @@ allowed_meeting_user_fields = [
 VOTE_WEIGHT_PATTERN = re.compile(r"^(\d\.|[1-9]\d*\.?)\d{0,6}$")
 
 
-@register_action("user.save_sso_account", action_type=ActionType.STACK_INTERNAL)
-class UserSaveSsoAccount(
+@register_action("user.idm_save_user", action_type=ActionType.STACK_INTERNAL)
+class IdmSaveUser(
     EmailCheckMixin,
     UsernameMixin,
     SingularActionMixin,
@@ -245,7 +245,7 @@ class UserSaveSsoAccount(
                 instance["gender_id"] = gender_id
             else:
                 self.logger.warning(
-                    f"save_sso_account could neither find nor create {gender}. Not handling gender."
+                    f"idm_save_user could neither find nor create {gender}. Not handling gender."
                 )
         # Empty string: remove gender_id
         elif gender == "":

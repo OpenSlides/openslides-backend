@@ -15,7 +15,7 @@ from ...generics.update import UpdateAction
 from ...mixins.send_email_mixin import EmailCheckMixin, EmailSenderCheckMixin
 from ...util.default_schema import DefaultSchema
 from ...util.register import register_action
-from ..user.save_sso_account import allowed_user_fields
+from ..user.idm_save_user import allowed_user_fields
 
 
 @register_action("organization.update")
