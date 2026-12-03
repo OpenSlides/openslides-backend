@@ -70,13 +70,16 @@ class IdmSaveUser(
     It should be called from the auth service.
     """
 
-    user: dict[str, Any] = {}
-    created_user_id = 0
+    organization: PartialModel
     saml_attr_mapping: dict[str, str]
-    check_email_field = "email"
     model = User()
     schema: Schema = {}
     skip_archived_meeting_check = True
+
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        super().__init__(*args, **kwargs)
+        self.user: PartialModel = {}
+        self.created_user_id = 0
 
     def validate_instance(self, instance: dict[str, Any]) -> None:
         if not self.organization.get("saml_enabled"):
