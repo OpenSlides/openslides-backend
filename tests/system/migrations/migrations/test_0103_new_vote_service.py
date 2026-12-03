@@ -635,12 +635,6 @@ class TestMigration103(BaseMigrationTestCase):
             )
         self.assert_migration_finalized()
 
-        base_poll_fields = {
-            "anonymized": False,
-            "allow_empty": False,
-            "allow_invalid": False,
-            "allow_vote_split": False,
-        }
         with os_conn_pool.connection() as conn:
             with conn.cursor() as cur:
                 for collection, last_value in (
@@ -682,6 +676,12 @@ class TestMigration103(BaseMigrationTestCase):
                 ]:
                     self.assert_table_not_exists(cur, table_name)
 
+        base_poll_fields = {
+            "anonymized": False,
+            "allow_empty": False,
+            "allow_invalid": False,
+            "allow_vote_split": False,
+        }
         self.check_entries(
             {
                 "group": {
@@ -1848,103 +1848,3 @@ class TestMigration103(BaseMigrationTestCase):
             raise BadCodingException(
                 f"Migration failed with message: {result['exception']}."
             )
-
-    # @patch("openslides_backend.migrations.migration_helper.MigrationHelper.write_line")
-    # def test_migration_route(self, method_mock: Mock) -> None:
-    #     """Uses migrate http route."""
-    #     wait_lock = Lock()
-    #     wait_lock.acquire()
-    #     indicator_lock = Lock()
-    #     indicator_lock.acquire()
-    #     method_mock.side_effect = self.wait_for_lock(wait_lock, indicator_lock)
-    #     # 5) Call data_manipulation of module
-    #     # Future migrations do not need to test all commands. Calling MigrationManager or MigrationHandler directly should be sufficient.
-    #     # TODO do response checks in test_migration_route.py if possible
-
-    #     response = self.request("stats")
-    #     assert response.json == {
-    #         "success": True,
-    #         "stats": {
-    #             "status": MigrationState.MIGRATION_REQUIRED,
-    #             "output": "",
-    #             "current_migration_index": MIN_NON_REL_MIGRATION,
-    #             "target_migration_index": 100,
-    #             "migratable_models": {
-    #                 "agenda_item": 15,
-    #                 "assignment": 2,
-    #                 "assignment_candidate": 5,
-    #                 "chat_group": 2,
-    #                 "committee": 1,
-    #                 "gender": 4,
-    #                 "group": 5,
-    #                 "list_of_speakers": 16,
-    #                 "mediafile": 1,
-    #                 "meeting": 1,
-    #                 "meeting_mediafile": 1,
-    #                 "meeting_user": 3,
-    #                 "motion": 4,
-    #                 "motion_block": 1,
-    #                 "motion_category": 2,
-    #                 "motion_change_recommendation": 2,
-    #                 "motion_comment": 1,
-    #                 "motion_comment_section": 1,
-    #                 "motion_state": 15,
-    #                 "motion_submitter": 4,
-    #                 "motion_supporter": 1,
-    #                 "motion_workflow": 2,
-    #                 "option": 13,
-    #                 "organization": 1,
-    #                 "organization_tag": 1,
-    #                 "personal_note": 1,
-    #                 "poll": 5,
-    #                 "projection": 4,
-    #                 "projector": 2,
-    #                 "projector_countdown": 2,
-    #                 "projector_message": 1,
-    #                 "speaker": 13,
-    #                 "structure_level": 3,
-    #                 "tag": 3,
-    #                 "theme": 3,
-    #                 "topic": 8,
-    #                 "user": 3,
-    #                 "vote": 9,
-    #             },
-    #         },
-    #     }
-
-    #     response = self.request("migrate")
-    #     assert response.json == {
-    #         "success": True,
-    #         "status": MigrationState.MIGRATION_RUNNING,
-    #         "output": self.EXPECTED_INTRODUCTION
-    #         + "For setting organization and meeting time zones using 'Europe/Berlin'.\nmigration started\n",
-    #     }
-
-    #     indicator_lock.acquire()
-    #     response = self.request("stats")
-    #     assert response.json == {
-    #         "success": True,
-    #         "stats": {
-    #             "status": MigrationState.MIGRATION_RUNNING,
-    #             "output": self.EXPECTED_INTRODUCTION
-    #             + "For setting organization and meeting time zones using 'Europe/Berlin'.\nmigration started\n",
-    #             "current_migration_index": MIN_NON_REL_MIGRATION,
-    #             "target_migration_index": 100,
-    #             "migratable_models": response.json["stats"]["migratable_models"],
-    #         },
-    #     }
-    #     assert self.request("migrate").json == {
-    #         "success": False,
-    #         "message": "Migration is running, only 'stats' or 'progress' commands are allowed.",
-    #     }
-    #     wait_lock.release()
-    #     self.wait_for_migration_thread(self.MAX_WAIT)
-
-    #     assert self.request("progress").json == {
-    #         "success": True,
-    #         "status": MigrationState.FINALIZED,
-    #         "output": "100 of 161 models written to tables.\n161 of 161 models written to tables.\nmigration finished\n",
-    #     }
-
-    #     self.assert_indices_state(MigrationState.FINALIZED)
-    #     self.check_data()
