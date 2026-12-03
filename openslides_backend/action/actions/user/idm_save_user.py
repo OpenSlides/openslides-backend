@@ -357,7 +357,6 @@ class IdmSaveUser(
         """
         Returns the groups matched per matched meeting plus the mapping ids per matched meeting.
         """
-        # TODO make a join on committee and meeting? meeting and group ?? All ???
         to_match_meetings: set[int] = set()
         for committee in matched_committees:
             to_match_meetings.update(committee.get("meeting_ids") or [])
@@ -374,10 +373,10 @@ class IdmSaveUser(
         matched_groups = self.datastore.filter(
             "group",
             And(
-                FilterOperator("external_id", "in", to_match_groups),
                 FilterOperator("meeting_id", "in", list(meetings)),
+                FilterOperator("external_id", "in", to_match_groups),
             ),
-            ["id", "meeting_id", "external_id", "default_group_for_meeting_id"],
+            ["id", "meeting_id", "external_id"],
             lock_result=False,
             use_changed_models=False,
         )
