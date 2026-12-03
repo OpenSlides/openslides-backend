@@ -200,10 +200,8 @@ class IdmSaveUser(
         return {"user_id": instance["id"]}
 
     def set_defaults(self, instance: dict[str, Any]) -> dict[str, Any]:
-        if "is_active" not in instance:
-            instance["is_active"] = True
-        if "is_physical_person" not in instance:
-            instance["is_physical_person"] = True
+        instance.setdefault("is_active", True)
+        instance.setdefault("is_physical_person", True)
         instance["can_change_own_password"] = False
         instance["username"] = self.generate_usernames([instance.get("saml_id", "")])[0]
         return instance
@@ -277,18 +275,16 @@ class IdmSaveUser(
             OrganizationManagementLevel.CAN_MANAGE_ORGANIZATION,
             OrganizationManagementLevel.CAN_MANAGE_USERS,
         ]
-        if orga_level := OrganizationManagementLevel(
+        orga_level = OrganizationManagementLevel(
             instance.get(self.organization.get("idm_organization_management_key", ""))
-        ):
-            if orga_level in allowed_orga_management:
-                if not self.user or orga_level > OrganizationManagementLevel(
-                    self.user.get("organization_management_level")
-                ):
-                    base_instance["organization_management_level"] = orga_level
-            else:
-                self.logger.debug(
-                    f"Malformed organization management level {orga_level}."
-                )
+        )
+        if orga_level in allowed_orga_management:
+            if not self.user or orga_level > OrganizationManagementLevel(
+                self.user.get("organization_management_level")
+            ):
+                base_instance["organization_management_level"] = orga_level
+        else:
+            self.logger.debug(f"Malformed organization management level {orga_level}.")
 
         committee_management_key = self.organization.get(
             "idm_committee_management_key", ""
@@ -687,5 +683,5 @@ class IdmSaveUser(
                 )
 
                 self.resolve_structure_level_ids(mu_instances)
-                self.execute_other_action(UserUpdate, [*mu_instances.values()])
+                self.execute_other_action(UserUpdate, list(mu_instances.values()))
         return base_instance
