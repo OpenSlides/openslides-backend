@@ -682,6 +682,33 @@ class UserAddToGroup(UserBaseSamlAccount):
             },
         )
 
+    def test_no_meeting_in_committee(self) -> None:
+        """But still gets added to managers."""
+        self.create_committee()
+        self.set_models(
+            {
+                "organization/1": {
+                    "idm_committee_management_key": "committee_rights",
+                },
+                "committee/1": {"identity_key": "42"},
+                "committee/63": {"identity_key": "1337"},
+            }
+        )
+        self.setup_idm_models()
+        response = self.request(
+            "user.idm_save_user",
+            {
+                "username": "111",
+                "member_number": "LV_Königholz",
+                "email": "holzi@holz.de",
+                "kv_member_number": "KV_Könighols",
+                "idpskeyforcommitteemembership": "42231337",
+                "committee_rights": "42, 4223",
+            },
+        )
+        self.assert_status_code(response, 200)
+        self.assert_model_exists("user/2", {"committee_management_ids": [1, 60]})
+
     def test_match_one_committee_many_meetings(self) -> None:
         """Also tests multiple meetings per committee."""
         self.create_meeting(7, {"committee_id": 63, "enable_idm_matching": True})

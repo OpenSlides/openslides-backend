@@ -364,7 +364,7 @@ class IdmSaveUser(
         # TODO make a join on committee and meeting? meeting and group ?? All ???
         to_match_meetings: set[int] = set()
         for committee in matched_committees:
-            to_match_meetings.update(committee["meeting_ids"])
+            to_match_meetings.update(committee.get("meeting_ids") or [])
         meetings = self.datastore.filter(
             "meeting",
             And(
