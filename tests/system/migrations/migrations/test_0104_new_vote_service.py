@@ -16,7 +16,7 @@ from tests.system.migrations.base_migration_test import BaseMigrationTestCase
 
 
 class TestMigration103(BaseMigrationTestCase):
-    migration_number = 103
+    migration_number = 104
 
     @staticmethod
     def _get_meeting_data(
@@ -1862,7 +1862,7 @@ class TestMigration103(BaseMigrationTestCase):
         ), "Expected pre-checks to fail"
 
         expected_errors = (
-            "Pre check for migration 0103_new_vote_service failed.\n"
+            "Pre check for migration 0104_new_vote_service failed.\n"
             "Some entries contain forbidden values and can not be migrated:\n\n"
             "Invalid values in poll/state for ids: [1, 2].\n"
             "Value must be one of: ['created', 'finished', 'published'].\n"
