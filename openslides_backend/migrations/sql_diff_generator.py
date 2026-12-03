@@ -1672,6 +1672,17 @@ class EditHelper:
                             foreign_field.table,
                             generic_plain_field_name,
                             foreign_field.ref_column,
+                            skip_idx=(
+                                (
+                                    field_def_new["type"] == "generic-relation"
+                                    and "list" not in foreign_field.field_def["type"]
+                                )
+                                or (
+                                    field_def_new["type"]
+                                    == foreign_field.field_def["type"]
+                                    == "relation"
+                                )
+                            ),
                         )
                         alter_views.add(foreign_field.table)
                         recreate_triggers = True
