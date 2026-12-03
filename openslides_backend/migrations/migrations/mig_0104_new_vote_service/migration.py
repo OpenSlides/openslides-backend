@@ -243,12 +243,9 @@ class Migration(DiffMixin, BaseMigration):
             WHERE (
                 p.content_object_id LIKE 'assignment/%'
                 AND o.used_as_global_option_in_poll_id IS NULL
-                AND (
-                    o.content_object_id IS NULL
-                    OR NOT (
-                        o.content_object_id LIKE 'user/%'
-                        OR o.content_object_id LIKE 'poll_candidate_list/%'
-                    )
+                AND NOT (
+                    o.content_object_id LIKE 'user/%'
+                    OR o.content_object_id LIKE 'poll_candidate_list/%'
                 )
             );
             """)

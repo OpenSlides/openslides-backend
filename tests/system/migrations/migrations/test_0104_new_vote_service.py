@@ -602,6 +602,7 @@ class TestMigration103(BaseMigrationTestCase):
             **self._get_option_data(
                 15, 6, "user/4", extra_data={"abstain": 1, "weight": Decimal(1)}
             ),
+            **self._get_option_data(20, 6),
             **self._get_vote_data(16, 12, "Y", 2, 1),
             **self._get_vote_data(17, 13, "N", 2, 1),
             **self._get_vote_data(18, 14, "A", 2, 1),
@@ -645,7 +646,7 @@ class TestMigration103(BaseMigrationTestCase):
                     ("poll_config_selection", 5),
                     ("poll_config_rating_approval", 6),
                     ("poll_entitled_user", 18),
-                    ("poll_option", 17),
+                    ("poll_option", 23),
                 ):
                     self.assert_content_not_none(
                         cur,
@@ -660,7 +661,7 @@ class TestMigration103(BaseMigrationTestCase):
                     ("poll_config_selection", 2),
                     ("poll_config_rating_approval", 1),
                     ("poll_entitled_user", 18),
-                    ("poll_option", 14),
+                    ("poll_option", 15),
                 ):
                     self.assert_entries_count(cur, collection, count)
                 for table_name in [
@@ -813,7 +814,7 @@ class TestMigration103(BaseMigrationTestCase):
                                 "entitled_users_present": 2,
                             }
                         ),
-                        "option_ids": [15, 16, 17],
+                        "option_ids": [21, 22, 23],
                         "ballot_ids": [15, 16],
                         "ballot_user_ids": [3, 4],
                         "entitled_user_ids": [4, 5, 6],
@@ -896,12 +897,13 @@ class TestMigration103(BaseMigrationTestCase):
                                 "13": {"no": "2.000000", "abstain": "1.000000"},
                                 "14": {"abstain": "2.000000"},
                                 "15": {"abstain": "1.000000"},
+                                "20": {},
                                 "total_ballots": 3,
                                 "entitled_users": 3,
                                 "entitled_users_present": 2,
                             }
                         ),
-                        "option_ids": [12, 13, 14],
+                        "option_ids": [12, 13, 14, 20],
                         "ballot_ids": [8, 9, 10, 11, 12],
                         "ballot_user_ids": [16, 19, 22, 24, 25],
                         "entitled_user_ids": [16, 17, 18],
@@ -987,19 +989,19 @@ class TestMigration103(BaseMigrationTestCase):
                     18: {"poll_id": 6, "meeting_user_id": 103, "present": True},
                 },
                 "poll_option": {
-                    15: {
+                    21: {
                         "poll_id": 2,
                         "weight": 1,
                         "text": None,
                         "content_object_id": "user/21",
                     },
-                    16: {
+                    22: {
                         "poll_id": 2,
                         "weight": 2,
                         "text": None,
                         "content_object_id": "user/22",
                     },
-                    17: {
+                    23: {
                         "poll_id": 2,
                         "weight": 2,
                         "text": None,
@@ -1070,6 +1072,12 @@ class TestMigration103(BaseMigrationTestCase):
                         "weight": 1,
                         "text": None,
                         "content_object_id": "user/23",
+                    },
+                    20: {
+                        "poll_id": 6,
+                        "weight": 10000,
+                        "text": None,
+                        "content_object_id": None,
                     },
                 },
                 "poll_ballot_user": {
@@ -1896,7 +1904,7 @@ class TestMigration103(BaseMigrationTestCase):
             "Invalid option/content_object_id: collection must be 'motion' if collection of poll/content_object_id is 'motion'.\n"
             "Affected option ids: [5, 151, 152].\n\n"
             "Invalid option/content_object_id: collection must be 'user' or 'poll_candidate_list' if collection of poll/content_object_id is 'assignment'.\n"
-            "Affected option ids: [6, 7].\n\n"
+            "Affected option ids: [6].\n\n"
             "Invalid option/text: can not be empty if collection of poll/content_object_id is 'topic'.\n"
             "Affected option ids: [8, 108].\n\n"
             "poll/global_yes or poll/global_no can be set to 'True' only if poll/global_option_id is defined.\n"
