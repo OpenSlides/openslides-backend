@@ -227,6 +227,20 @@ class BaseMigrationTestCase(TestCase):
 
         return result
 
+    def get_table_exists(self, curs: Cursor[DictRow], table_name: str) -> bool:
+        return cast(
+            dict[str, Any],
+            curs.execute(
+                f"SELECT EXISTS(SELECT 1 FROM information_schema.tables WHERE table_name = '{table_name}') AS exists;"
+            ).fetchone(),
+        )["exists"]
+
+    def assert_table_exists(self, curs: Cursor[DictRow], table_name: str) -> None:
+        assert self.get_table_exists(curs, table_name)
+
+    def assert_table_not_exists(self, curs: Cursor[DictRow], table_name: str) -> None:
+        assert not self.get_table_exists(curs, table_name)
+
     def get_trigger_exists(self, curs: Cursor[DictRow], trigger_name: str) -> bool:
         return cast(
             dict[str, Any],
