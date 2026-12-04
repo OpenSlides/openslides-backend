@@ -25,6 +25,7 @@ from openslides_backend.migrations.migration_helper import (
     MIGRATIONS_PATH,
     MigrationHelper,
 )
+from openslides_backend.migrations.py_diff_generator import DiffMixinHelper
 from openslides_backend.migrations.yaml_diff_generator import (
     CURR_MODELS,
     PREV_MODELS,
@@ -91,6 +92,7 @@ Table = str
 TriggerName = str
 
 alter_views: set[str] = set()
+cleanup_alter_views: set[str] = set()
 
 
 def main() -> int:
@@ -126,7 +128,11 @@ def main() -> int:
 
     sql += "\n-- VIEWS UPDATE SECTION --\n"
     view_sql = "".join(
-        AlterSchemaHelper.get_drop_view_statement(collection_name)
+        (
+            AlterSchemaHelper.get_drop_view_statement(collection_name)
+            if collection_name in PREV_MODELS
+            else ""
+        )
         + CURR_CODE_BLOCKS["view_sql"][collection_name]
         for collection_name in sorted(alter_views)
     )
@@ -140,6 +146,9 @@ def main() -> int:
         "w",
     ) as f:
         f.write(fix(sql))
+
+    CleanupStatementsHelper.generate_cleanup_statements_sql()
+    DiffMixinHelper.generate_diff_mixin()
 
     for dict_name in diff:
         remove_empty(diff_control, dict_name)
@@ -504,6 +513,14 @@ class EqualFieldsHelper:
     ) -> list[tuple[Collection, TriggerName]]:
         to_drop = []
         for equal_field in sorted(equal_fields):
+            is_own_side_dropped, is_foreign_side_dropped = (
+                EqualFieldsHelper.calculate_triggers_dropped_recursively(
+                    own_table_field, foreign_table_field
+                )
+            )
+            if is_own_side_dropped and is_foreign_side_dropped:
+                continue
+
             if is_generic_relation:
                 generic_plain_field_name = HelperGetNames.get_generic_plain_field_name(
                     own_table_field.column,
@@ -525,8 +542,10 @@ class EqualFieldsHelper:
                     foreign_table_field.table,
                 )
             )
-            to_drop.append((own_table, own_trigger_name))
-            if foreign_trigger_name:
+
+            if not is_own_side_dropped:
+                to_drop.append((own_table, own_trigger_name))
+            if not is_foreign_side_dropped and foreign_trigger_name:
                 to_drop.append((foreign_table, foreign_trigger_name))
         return to_drop
 
@@ -539,6 +558,14 @@ class EqualFieldsHelper:
     ) -> list[tuple[Collection, TriggerName]]:
         to_drop = []
         for equal_field in sorted(equal_fields):
+            is_own_side_dropped, is_foreign_side_dropped = (
+                EqualFieldsHelper.calculate_triggers_dropped_recursively(
+                    own_table_field, foreign_table_field
+                )
+            )
+            if is_own_side_dropped and is_foreign_side_dropped:
+                continue
+
             own_table = HelperGetNames.get_table_name(own_table_field.table)
             foreign_table = HelperGetNames.get_table_name(foreign_table_field.table)
             if is_generic_relation:
@@ -560,14 +587,13 @@ class EqualFieldsHelper:
                 foreign_table_field.column,
                 is_generic_list=is_generic_relation,
             )
-            to_drop.extend(
-                [
-                    (own_table, own_trigger_name),
-                    (foreign_table, foreign_trigger_name),
-                ]
-            )
-            table_trigger_tuple = (intermediate_table, intermediate_trigger_name)
+
+            if not is_own_side_dropped:
+                to_drop.append((own_table, own_trigger_name))
+            if not is_foreign_side_dropped and foreign_trigger_name:
+                to_drop.append((foreign_table, foreign_trigger_name))
             if intermediate_table not in RemoveHelper.intermediate_tables_to_remove:
+                table_trigger_tuple = (intermediate_table, intermediate_trigger_name)
                 to_drop.append(table_trigger_tuple)
             else:
                 print(
@@ -575,6 +601,20 @@ class EqualFieldsHelper:
                 )
 
         return to_drop
+
+    @staticmethod
+    def calculate_triggers_dropped_recursively(
+        own_field_def: TableFieldType, foreign_field_def: TableFieldType
+    ) -> tuple[bool, bool]:
+        """
+        Calculates whether the triggers are getting dropped recursively
+        within this migration.
+        """
+        return (
+            own_field_def.table not in CURR_MODELS
+            or own_field_def.column not in CURR_MODELS[own_field_def.table]["fields"],
+            foreign_field_def.table not in CURR_MODELS,
+        )
 
     @staticmethod
     def equal_fields_changed(
@@ -1090,9 +1130,26 @@ class AddHelper:
         )
 
         if not is_view_field:
+            table_sql = code.get("table", "")
+            if field_def.get("required"):
+                table_sql = re.sub(
+                    r"\s+CONSTRAINT\s+required_[^\s]+\s+NOT NULL", "", table_sql
+                )
+                if default := field_def.get("default"):
+                    CleanupStatementsHelper.update_cleanup_statements(
+                        AlterSchemaHelper.get_update_empty_entries_statement(
+                            collection_name, field_name, default, field_def["type"]
+                        )
+                    )
+                CleanupStatementsHelper.update_cleanup_statements(
+                    AlterSchemaHelper.get_set_not_null_statement(
+                        collection_name, field_name
+                    ),
+                    collection_name,
+                )
             raw_table_code = "\n".join(
                 [
-                    code.get("table", ""),
+                    table_sql,
                     code.get("alter_table", ""),
                     code.get("undecided", ""),
                 ]
@@ -1192,8 +1249,13 @@ class AddHelper:
                                     f"{table_name}/{field_name}: {constraint}, {value}"
                                 )
                     case "required":
-                        constraints_sql += Helper.get_inline_required_constraint(
-                            collection_name, field_name
+                        constraints_sql += EditHelper.handle_required(
+                            True,
+                            table_name,
+                            collection_name,
+                            field_name,
+                            field_def,
+                            field_def["type"],
                         )
                     case "enum":
                         # Only need to handle field enums (i.e. if it's a list)
@@ -1233,11 +1295,8 @@ class AddHelper:
                                 collection_name, field_name, value
                             )
                     case "default":
-                        default_value = Helper.get_formatted_default_value(
-                            collection_name, field_name, value, field_def["type"]
-                        )
                         constraints_sql += Helper.get_inline_default_constraint(
-                            collection_name, field_name, default_value
+                            collection_name, field_name, value, field_def["type"]
                         )
                     case "description":
                         after_sql += Helper.get_post_view_comment(
@@ -1370,7 +1429,7 @@ class AddHelper:
                     ):
                         intermediate_sql += intermediate
             else:
-                is_view_field = is_sql_field
+                is_view_field = is_sql_field or state != FieldSqlErrorType.FIELD
                 # relation
                 code, error = GenerateCodeBlocks.get_relation_type(
                     collection_name, field_name, field_def, field_type
@@ -1775,11 +1834,8 @@ class EditHelper:
             type_ = field_def["type"]
             match constraint:
                 case "default":
-                    default = Helper.get_formatted_default_value(
-                        table_name, field_name, field_def_diff["default"], type_
-                    )
                     constraints_sql += AlterSchemaHelper.get_set_default_statement(
-                        table_name, field_name, default
+                        table_name, field_name, field_def_diff["default"], type_
                     )
                 case "required":
                     constraints_sql += EditHelper.handle_required(
@@ -1938,7 +1994,7 @@ class EditHelper:
                         )
                     )
                     if should_set:
-                        result += block
+                        CleanupStatementsHelper.update_cleanup_statements(block)
                     else:
                         for match in re.finditer(r"TRIGGER\s+(\w+).+ON\s+(\w+)", block):
                             trigger_names_per_table[match[1]] = match[2]
@@ -1958,14 +2014,17 @@ class EditHelper:
                             own_table_field, foreign_table_field
                         )
                     if should_set:
-                        result += block
+                        CleanupStatementsHelper.update_cleanup_statements(block)
                     else:
                         for match in re.finditer(r"TRIGGER\s+(\w+).+ON\s+(\w+)", block):
                             trigger_names_per_table[match[0]] = match[1]
                 else:
                     if should_set:
-                        result += AlterSchemaHelper.get_set_not_null_statement(
-                            table_name, field_name
+                        CleanupStatementsHelper.update_cleanup_statements(
+                            AlterSchemaHelper.get_set_not_null_statement(
+                                table_name, field_name
+                            ),
+                            collection_name,
                         )
                     else:
                         result += AlterSchemaHelper.get_drop_column_attribute_statement(
@@ -1980,8 +2039,17 @@ class EditHelper:
                 )
         else:
             if should_set:
-                result += AlterSchemaHelper.get_set_not_null_statement(
-                    table_name, field_name
+                if default := field_def.get("default"):
+                    CleanupStatementsHelper.update_cleanup_statements(
+                        AlterSchemaHelper.get_update_empty_entries_statement(
+                            collection_name, field_name, default, field_def["type"]
+                        )
+                    )
+                CleanupStatementsHelper.update_cleanup_statements(
+                    AlterSchemaHelper.get_set_not_null_statement(
+                        collection_name, field_name
+                    ),
+                    collection_name,
                 )
             else:
                 result += AlterSchemaHelper.get_drop_column_attribute_statement(
@@ -2058,6 +2126,18 @@ class EditHelper:
             recreate_enum_sql = EditHelper.get_recreate_enum_on_column(
                 collection_name, field_name, enum_name, values_new, field_def
             )
+            CleanupStatementsHelper.update_cleanup_statements(
+                AlterSchemaHelper.get_change_column_type_to_enum_statement(
+                    collection_name, field_name, enum_name, "[]" in field_def["type"]
+                ),
+                collection_name,
+            )
+            if default := field_def.get("default"):
+                CleanupStatementsHelper.update_cleanup_statements(
+                    AlterSchemaHelper.get_set_default_statement(
+                        collection_name, field_name, default, field_def["type"]
+                    )
+                )
         else:
             recreate_enum_sql = EditHelper.get_recreate_enum(enum_name, values_new)
         if recreate_enum:
@@ -2547,6 +2627,41 @@ class RenameHelper:
                 if error:
                     errors.append(Helper.prefix_error(error, collection_name, fname))
         return name_per_field_and_schemazonekey
+
+
+class CleanupStatementsHelper:
+    cleanup_statements = ""
+
+    @classmethod
+    def update_cleanup_statements(
+        cls, new_string: str, recreate_view_collection: str | None = None
+    ) -> None:
+        cls.cleanup_statements += new_string
+        if recreate_view_collection:
+            cleanup_alter_views.add(recreate_view_collection)
+
+    @classmethod
+    def generate_cleanup_statements_sql(cls) -> None:
+        if not cls.cleanup_statements:
+            print(
+                "No cleanup statements were generated -> Skipping cleanup_statements.sql generation"
+            )
+        drop_views_sql = []
+        create_views_sql = []
+        for collection_name in sorted(cleanup_alter_views):
+            drop_views_sql.append(f'DROP VIEW "{collection_name}";')
+            create_views_sql.append(CURR_CODE_BLOCKS["view_sql"][collection_name])
+
+        cleanup_statements_path = os.path.join(
+            MIGRATIONS_PATH,
+            MigrationHelper.get_last_migration_directory(),
+            "cleanup_statements.sql",
+        )
+        with open(os.path.join(cleanup_statements_path), "w") as f:
+            f.write(
+                "\n".join([*drop_views_sql, cls.cleanup_statements, *create_views_sql])
+            )
+            print(f"{cleanup_statements_path} successfully created.")
 
 
 if __name__ == "__main__":
