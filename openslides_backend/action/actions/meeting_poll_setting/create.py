@@ -64,14 +64,18 @@ class MeetingPollSettingCreate(CreateAction):
             - used_as_topic_poll_config_in_meeting_id
         """
         # TODO: replace with exactly_one_of constraint (https://github.com/OpenSlides/openslides-meta/issues/540)
-        if not len(poll_types_fields):
-            raise ActionException(
-                f"One of the fields {MeetingPollSetting.POLL_TYPE_FIELDS} must be set."
-            )
+        if len(poll_types_fields) == 1:
+            return
+        verbose_types = " or ".join(
+            [
+                ", ".join(MeetingPollSetting.POLL_TYPE_FIELDS[:-1]),
+                MeetingPollSetting.POLL_TYPE_FIELDS[-1],
+            ]
+        )
         if len(poll_types_fields) > 1:
-            raise ActionException(
-                f"Only one of {MeetingPollSetting.POLL_TYPE_FIELDS} can be set."
-            )
+            raise ActionException(f"Only one of {verbose_types} can be set.")
+        else:
+            raise ActionException(f"One of the fields {verbose_types} must be set.")
 
     def check_equal_fields(
         self,
