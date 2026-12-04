@@ -15,7 +15,6 @@ from openslides_backend.migrations.exceptions import MigrationException
 
 from ..shared.exceptions import ActionException
 from ..shared.patterns import Collection, Field
-from .patterns import Table
 
 OLD_TABLES = (
     "models",
@@ -442,7 +441,7 @@ class MigrationHelper:
     @staticmethod
     def get_copy_tables_queries(
         migration_tables: dict[Collection, tuple[list[Field], dict[Field, str]]],
-    ) -> dict[Table, sql.Composed]:
+    ) -> list[sql.Composed]:
         """
         Copies the given fields of each collection into the new migration table:
             * Copies the data without changing for migration_tables[0]
@@ -451,7 +450,7 @@ class MigrationHelper:
         Returns the list of the created migration tables.
         For use in data_preparation step of migration.
         """
-        copy_tables = {}
+        queries = []
         for collection, fields_data in migration_tables.items():
             query_fields = [
                 sql.Identifier("id"),
@@ -468,11 +467,13 @@ class MigrationHelper:
             ]
 
             target_table = HelperGetNames.get_table_name(collection, migration=True)
-            copy_tables[target_table] = sql.SQL(
-                "CREATE TABLE {target_table} AS SELECT {columns} FROM {view};"
-            ).format(
-                target_table=sql.Identifier(target_table),
-                columns=sql.SQL(", ").join(query_fields),
-                view=sql.Identifier(collection),
+            queries.append(
+                sql.SQL(
+                    "CREATE TEMP TABLE {target_table} ON COMMIT DROP AS SELECT {columns} FROM {view};"
+                ).format(
+                    target_table=sql.Identifier(target_table),
+                    columns=sql.SQL(", ").join(query_fields),
+                    view=sql.Identifier(collection),
+                )
             )
-        return copy_tables
+        return queries

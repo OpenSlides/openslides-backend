@@ -646,8 +646,8 @@ class TestMigration104(BaseMigrationTestCase):
                 ):
                     self.assert_entries_count(cur, collection, count)
                 for table_name in [
-                    "aggregated_votes",
-                    "poll_result_source",
+                    "aggregated_votes_m",
+                    "poll_result_source_m",
                     "meeting_m",
                     "meeting_user_m",
                     "option_m",
@@ -655,6 +655,14 @@ class TestMigration104(BaseMigrationTestCase):
                     "poll_candidate_m",
                     "poll_candidate_list_m",
                     "vote_m",
+                    "option_t",
+                    "poll_candidate_t",
+                    "poll_candidate_list_t",
+                    "vote_t",
+                    "option",
+                    "poll_candidate",
+                    "poll_candidate_list",
+                    "vote",
                 ]:
                     self.assert_table_not_exists(cur, table_name)
 

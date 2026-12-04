@@ -1080,7 +1080,7 @@ class Migration(DiffMixin, BaseMigration):
             )
         self.execute_query(
             sql.SQL("""
-                CREATE TEMP TABLE poll_result_source_m AS
+                CREATE TEMP TABLE poll_result_source_m ON COMMIT DROP AS
                 SELECT
                     o.poll_id,
                     SUM(COALESCE(o.abstain, 0)) AS abstain,
@@ -1146,7 +1146,7 @@ class Migration(DiffMixin, BaseMigration):
         )
         self.execute_query(
             sql.SQL("""
-                CREATE TEMP TABLE aggregated_votes_m AS
+                CREATE TEMP TABLE aggregated_votes_m ON COMMIT DROP AS
                 SELECT *
                 FROM (
                     SELECT

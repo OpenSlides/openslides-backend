@@ -44,10 +44,6 @@ class BaseMigration:
     #     old field and creating new)
     migration_tables: dict[Collection, list[Field]]
 
-    # -- Internal --
-    # Stores names of tables created from `migration_tables` and `switched_writing_side` for cleanup
-    copied_tables: list[Table]
-
     # -- Defined in DiffMixin --
     # TODO: Implement here and in diff generator
     # Describes relations in which write field becomes a view field
@@ -95,12 +91,10 @@ class BaseMigration:
         # with collections and old writing side fields from `switched_writing_side``
         if getattr(self, "typed_migration_tables", None):
             self.log_debug_message("Creating migration tables.")
-            copy_tables_queries = MigrationHelper.get_copy_tables_queries(
+            for query in MigrationHelper.get_copy_tables_queries(
                 self.typed_migration_tables
-            )
-            for query in copy_tables_queries.values():
+            ):
                 self.execute_query(query)
-            self.copied_tables = list(copy_tables_queries.keys())
         return None
 
     def data_definition(self) -> None:
@@ -128,10 +122,6 @@ class BaseMigration:
         Input:
             cursor
         """
-        for table in getattr(self, "copied_tables", []):
-            self.cursor.execute(
-                sql.SQL("DROP TABLE {table};").format(table=sql.Identifier(table))
-            )
         if getattr(self, "cleanup_statements", None):
             self.execute_query(self.cleanup_statements)
 
