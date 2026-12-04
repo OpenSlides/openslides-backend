@@ -443,11 +443,11 @@ class MigrationHelper:
         migration_tables: dict[Collection, tuple[list[Field], dict[Field, str]]],
     ) -> list[sql.Composed]:
         """
-        Copies the given fields of each collection into the new migration table:
+        Returns the queries to copy the given fields of each collection
+        into the new migration table:
             * Copies the data without changing for migration_tables[0]
             * Changes the data type to the given one for the fields in migration_tables[1]
         Does not copy triggers and foreign key constraints.
-        Returns the list of the created migration tables.
         For use in data_preparation step of migration.
         """
         queries = []

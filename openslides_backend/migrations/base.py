@@ -46,7 +46,7 @@ class BaseMigration:
     #   * data_manipulation: to perform move
     switched_writing_side: Any
 
-    # Also include the new type of the field if it has to be transformed
+    # Modified migration_tables that include the new type of the column if it has to be transformed
     typed_migration_tables: dict[Collection, tuple[list[Field], dict[Field, str]]]
 
     def __init__(

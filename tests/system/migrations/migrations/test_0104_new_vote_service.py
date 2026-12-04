@@ -1787,7 +1787,6 @@ class TestMigration104(BaseMigrationTestCase):
                 content_object_id="motion/7",
                 type_=type_,
             ),
-            # TODO: Also: mismatch
             **self._get_option_data(35, 15, "motion/7"),
             **self._get_option_data(36, 15, "motion/1"),
             **self._get_vote_data(58, 35, "Y", 2, 1),
@@ -1837,15 +1836,14 @@ class TestMigration104(BaseMigrationTestCase):
             **self._get_vote_data(83, 42, "N", 3, 1, user_token="pseudo-token-10-3"),
             **self._get_vote_data(84, 42, "A", 3, 2, user_token="pseudo-token-10-3"),
         }
-        # TODO: Add test for motion mismatch
         self.create_entries(polls_data)
 
-        result = self.migrate(self.create_migration_manager())
-        assert (
-            result["status"] == MigrationState.MIGRATION_FAILED
-        ), "Expected pre-checks to fail"
+        result = self.make_migration_request(
+            self.create_migration_manager(), True, "Expected pre-checks to fail"
+        )
 
         expected_errors = (
+            "openslides_backend.migrations.exceptions.MigrationException: "
             "Data integrity check for migration 0104_new_vote_service failed.\n"
             "Some entries contain forbidden values and can not be migrated:\n\n"
             "Invalid values in poll/state for ids: [1, 2].\n"

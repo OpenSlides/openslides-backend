@@ -128,7 +128,7 @@ class MigrationHandler(BaseHandler):
 
                 # Execute user defined functions or super classes noop.
                 if errors := mig_class.check_db_prerequisites():
-                    raise Exception(
+                    raise MigrationException(
                         self.get_data_integrity_checks_error(package_name[4:], errors)
                     )
                 stash = mig_class.data_preparation()

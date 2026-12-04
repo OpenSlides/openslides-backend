@@ -587,11 +587,16 @@ class DatabaseWriter(SqlQueryHelper):
             with self.connection.cursor() as curs:
                 curs._tx = adapt.Transformer(curs)
                 real_statement = curs._convert_query(statement, arguments)
+            fields = (
+                statement.as_string().split("(")[1].split(")")[0]
+                if "UPDATE " not in statement.as_string()
+                else statement.as_string().split("SET\n")[1].split("WHERE\n")[0].strip()
+            )
             raise InvalidFormat(
-                f"""{e.args[0]}
+                f"""{e.args[0] if self.env.is_dev_mode() else ""}
         Violating data formatting or other constraints for fqid '{fqid_from_collection_and_id(collection, target_id or 0)}'
-        The psycopg arguments are: {arguments}
-        The fields are: {statement.as_string().split('(')[1].split(')')[0] if "UPDATE " not in statement.as_string() else statement.as_string().split("SET\n")[1].split("WHERE\n")[0].strip()}
+        {"The psycopg arguments are: " + str(arguments) if self.env.is_dev_mode() else ""}
+        The fields are: {fields}
         The constraint from the relational schema:
         {constraint}        The postgres statement: {real_statement.query.decode()}"""
             ) from e

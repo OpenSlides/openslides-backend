@@ -127,16 +127,28 @@ class BaseMigrationTestCase(TestCase):
     def migrate(manager: MigrationManager) -> dict[str, Any]:
         return manager.handle_request({"cmd": "migrate", "verbose": True})
 
-    def make_migration_request(self, manager: MigrationManager) -> None:
+    def make_migration_request(
+        self,
+        manager: MigrationManager,
+        fail: bool = False,
+        custom_fail_error: str | None = None,
+    ) -> dict[str, Any]:
         response = self.migrate(manager)
-        assert (
-            response["status"] != MigrationState.MIGRATION_FAILED
-        ), f"Migration failed with message: {response['exception']}."
+        if not fail:
+            assert (
+                response["status"] != MigrationState.MIGRATION_FAILED
+            ), f"Migration failed with message: {response['exception']}."
         self.wait_for_migration_thread(self.MAX_WAIT)
-        stats = self.get_stats(manager)
-        assert (
-            stats["stats"]["status"] == MigrationState.FINALIZED
-        ), f"Migration failed with message: {stats['stats']['exception']}."
+        stats = self.get_stats(manager)["stats"]
+        if fail:
+            assert stats["status"] == MigrationState.MIGRATION_FAILED, (
+                custom_fail_error or "Expected migration to fail"
+            )
+        else:
+            assert (
+                stats["status"] == MigrationState.FINALIZED
+            ), f"Migration failed with message: {stats['stats']['exception']}."
+        return stats
 
     @staticmethod
     def run_pre_checks(manager: MigrationManager) -> dict[str, Any]:
