@@ -607,10 +607,7 @@ class IdmSaveUser(
                 )
                 if found_structure_levels:
                     found_sl_ids = list(found_structure_levels)
-                    if "structure_level_ids" in mu_instance:
-                        mu_instance["structure_level_ids"] += found_sl_ids
-                    else:
-                        mu_instance["structure_level_ids"] = found_sl_ids
+                    mu_instance["structure_level_ids"] += found_sl_ids
 
                 found_structure_level_names = [
                     structure_level.get("name")
@@ -638,10 +635,7 @@ class IdmSaveUser(
                         for structure_level in structure_levels_result or []
                         if structure_level
                     ]
-                    if "structure_level_ids" in mu_instance:
-                        mu_instance["structure_level_ids"] += created_sl_ids
-                    else:
-                        mu_instance["structure_level_ids"] = created_sl_ids
+                    mu_instance["structure_level_ids"] += created_sl_ids
 
     def base_update_instance(self, instance: dict[str, Any]) -> PartialModel:
         base_instance = self.transform_to_base_instance(instance)
