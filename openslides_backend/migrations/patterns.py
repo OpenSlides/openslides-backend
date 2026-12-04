@@ -32,19 +32,19 @@ class TableRef:
     """
     A reference to a table or view.
 
-    'migration' and 'is_view' define how value of table_name property is built from 'collection':
+    'is_migration' and 'is_view' define how value of table_name property is built from 'collection':
         is_view = False (default):
-            migration = False -> collection_t
-            migration = True -> collection_m
+            is_migration = False -> collection_t
+            is_migration = True -> collection_m
         is_view = True -> collection
     """
 
     collection: Collection
-    migration: bool | None = None
+    is_migration: bool | None = None
     is_view: bool = False
 
     def __post_init__(self) -> None:
-        table_type_settings = [self.is_view, self.migration is not None]
+        table_type_settings = [self.is_view, self.is_migration is not None]
         if all(table_type_settings):
             raise BadCodingException(
                 "'migration' parameter can only be applied when 'is_view = False'."
@@ -69,7 +69,7 @@ class TableRef:
         return (
             self.collection
             if self.is_view
-            else HelperGetNames.get_table_name(self.collection, self.migration)
+            else HelperGetNames.get_table_name(self.collection, self.is_migration)
         )
 
 
@@ -145,17 +145,16 @@ class ColumnDataSource:
     One of the options can be defined:
         * source_column - name of the column of the source table/view whose value
           should be copied directly into target_column.
-        * transformed_column_value - an sql-expression that describes how
-          target value should be computed from the data from one or multiple columns
-          of the source table.
+        * value_sql - an sql-expression that describes how the target value should be
+          computed from the data from one or multiple columns of the source table.
     """
 
     target_column: Column
     source_column: Column | None = None
-    transformed_column_value: sql.Composable | None = None
+    value_sql: sql.Composable | None = None
 
     def __post_init__(self) -> None:
-        if self.source_column is not None and self.transformed_column_value is not None:
+        if self.source_column is not None and self.value_sql is not None:
             raise BadCodingException(
                 "Only one out of 'source_column' and 'transformed_column_value' can be defined."
             )
@@ -167,8 +166,8 @@ class ColumnDataSource:
                     "'source_table' is required when 'source_column' is defined."
                 )
             return ColumnRef(self.source_column, source_table.table_name)
-        assert self.transformed_column_value is not None
-        return self.transformed_column_value
+        assert self.value_sql is not None
+        return self.value_sql
 
 
 @dataclass(frozen=True)
@@ -176,7 +175,7 @@ class TableDataSource:
     """
     Describes how data from a joined table is mapped to target columns:
         * source_table - defines the source and how it is joined
-        * source_data - maps the target columns to their corresponding source values.
+        * value_definition - maps the target columns to their corresponding source values.
           If skipped, joined table will be used as intermediate join or filter
           instead of data source.
     """

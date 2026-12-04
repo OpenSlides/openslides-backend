@@ -15,7 +15,6 @@ from openslides_backend.migrations.patterns import (
     JoinedTableParts,
     JoinOn,
     Renames,
-    Table,
     TableDataSource,
     TableRef,
     UpdateFromTables,
@@ -35,13 +34,7 @@ class BaseMigration:
     renames: Renames
 
     # Contains tables and fields that should be saved for retrieving data
-    # in `data_manipulation`:
-    #   * Collection or field gets removed but data for it is used
-    #     to create/update other entries
-    #   * Data from the field should be moved (with or without transformation)
-    #     to the other table
-    #   * Field type changes (usually it should lead to dropping
-    #     old field and creating new)
+    # in `data_manipulation`.
     migration_tables: dict[Collection, list[Field]]
 
     # -- Defined in DiffMixin --
@@ -55,14 +48,6 @@ class BaseMigration:
 
     # Also include the new type of the field if it has to be transformed
     typed_migration_tables: dict[Collection, tuple[list[Field], dict[Field, str]]]
-
-    # Contains:
-    #   * String with statements that should be executed in the cleanup method.
-    #     Currently needed for creating new views for the types changed for
-    #     columns from enum_types_to_apply.
-    # Used in:
-    #   * cleanup: as the final step
-    cleanup_statements: str
 
     def __init__(
         self, migration_cursor: Cursor[DictRow], logger: Logger, verbose: bool
@@ -87,8 +72,6 @@ class BaseMigration:
         Purpose:
             Save data in helper tables or return it in a dict.
         """
-        # TODO: after implementing switched_writing_side extend `migration_tables`
-        # with collections and old writing side fields from `switched_writing_side``
         if getattr(self, "typed_migration_tables", None):
             self.log_debug_message("Creating migration tables.")
             for query in MigrationHelper.get_copy_tables_queries(
@@ -122,8 +105,6 @@ class BaseMigration:
         Input:
             cursor
         """
-        if getattr(self, "cleanup_statements", None):
-            self.execute_query(self.cleanup_statements)
 
     def execute_query(
         self,
@@ -170,7 +151,7 @@ class BaseMigration:
                 )
             )
         if filter_migration_table:
-            assert not target_table.migration
+            assert not target_table.is_migration
             conditions.append(
                 self.build_filter_query(
                     filter_condition=filter_migration_table,
@@ -240,7 +221,7 @@ class BaseMigration:
             raise BadCodingException(
                 "One out of 'filter_target_table', 'filter_migration_table' or 'joined_tables' must be defined."
             )
-        if filter_migration_table and target_table.migration:
+        if filter_migration_table and target_table.is_migration:
             raise BadCodingException(
                 "'filter_target_table' must be used insted of 'filter_migration_table' when target_table is a migration table."
             )

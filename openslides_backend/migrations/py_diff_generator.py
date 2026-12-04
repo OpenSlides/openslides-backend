@@ -3,7 +3,6 @@ import subprocess
 from string import Template
 
 from meta.dev.src.generate_sql_schema import Helper
-from meta.dev.src.helper_get_names import HelperGetNames
 from meta.dev.src.typing import PG_TYPES
 from openslides_backend.migrations.migration_helper import (
     MIGRATIONS_PATH,

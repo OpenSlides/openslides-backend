@@ -116,7 +116,7 @@ class Migration(DiffMixin, BaseMigration):
         errors = []
         # poll/state
         if message := self._check_allowed_values(
-            "poll", "state", ["created", "finished", "published"], False
+            "poll", "state", ["created", "finished", "published"]
         ):
             errors.append(message)
 
@@ -190,7 +190,6 @@ class Migration(DiffMixin, BaseMigration):
                 "poll",
                 "onehundred_percent_base",
                 allowed_bases,
-                False,
                 poll_filter,
                 option_filter_query,
             ):
@@ -201,7 +200,6 @@ class Migration(DiffMixin, BaseMigration):
             "poll",
             "pollmethod",
             ["Y", "N"],
-            False,
             self._get_filter_by_content_object_collection("topic"),
         ):
             errors.append(message)
@@ -378,9 +376,7 @@ class Migration(DiffMixin, BaseMigration):
             )
 
         # vote/value
-        if message := self._check_allowed_values(
-            "vote", "value", ["Y", "N", "A"], False
-        ):
+        if message := self._check_allowed_values("vote", "value", ["Y", "N", "A"]):
             errors.append(message)
 
         # Same weight per user_token + poll_id for selection and rating-approval polls
@@ -589,11 +585,9 @@ class Migration(DiffMixin, BaseMigration):
                                     ColumnDataSource("meeting_id", "id"),
                                     ColumnDataSource(
                                         "allow_live_voting",
-                                        transformed_column_value=sql.Literal(True),
+                                        value_sql=sql.Literal(True),
                                     ),
-                                    ColumnDataSource(
-                                        "method", transformed_column_value=method_sql
-                                    ),
+                                    ColumnDataSource("method", value_sql=method_sql),
                                     ColumnDataSource(
                                         "onehundred_percent_base",
                                         fields_map["onehundred_percent_base"],
@@ -681,7 +675,7 @@ class Migration(DiffMixin, BaseMigration):
                             [
                                 ColumnDataSource(
                                     "group_id",
-                                    transformed_column_value=sql.SQL(
+                                    value_sql=sql.SQL(
                                         "unnest({group_ids_column})"
                                     ).format(
                                         group_ids_column=sql.Identifier(
@@ -807,7 +801,7 @@ class Migration(DiffMixin, BaseMigration):
                         [
                             ColumnDataSource(
                                 "link_user_to_ballot",
-                                transformed_column_value=sql.SQL(
+                                value_sql=sql.SQL(
                                     "(poll_m.type != 'analog' AND poll_m.is_pseudoanonymized <> TRUE)"
                                 ),
                             ),
@@ -863,7 +857,7 @@ class Migration(DiffMixin, BaseMigration):
                                 ),
                                 ColumnDataSource(
                                     "allow_abstain",
-                                    transformed_column_value=sql.SQL(
+                                    value_sql=sql.SQL(
                                         "({source_column} = 'YNA')"
                                     ).format(
                                         source_column=sql.Identifier(
@@ -998,7 +992,7 @@ class Migration(DiffMixin, BaseMigration):
                             ColumnDataSource("weight", "weight"),
                             ColumnDataSource(
                                 "content_object_id",
-                                transformed_column_value=self._build_fqid_from_id_column(
+                                value_sql=self._build_fqid_from_id_column(
                                     "user",
                                     "user_id",
                                     poll_candidate_m.table_name,
@@ -1255,23 +1249,21 @@ class Migration(DiffMixin, BaseMigration):
                                 ),
                                 ColumnDataSource(
                                     "strike_out",
-                                    transformed_column_value=sql.SQL(
-                                        "(poll_m.pollmethod = 'N')"
-                                    ),
+                                    value_sql=sql.SQL("(poll_m.pollmethod = 'N')"),
                                 ),
                                 ColumnDataSource(
                                     "allow_nota",
-                                    transformed_column_value=sql.SQL(
+                                    value_sql=sql.SQL(
                                         "(poll_m.global_option_id IS NOT NULL)"
                                     ),
                                 ),
                                 ColumnDataSource(
                                     "onehundred_percent_base",
-                                    transformed_column_value=sql.Literal("no_general"),
+                                    value_sql=sql.Literal("no_general"),
                                 ),
                                 ColumnDataSource(
                                     "display_chart",
-                                    transformed_column_value=sql.Literal("pie"),
+                                    value_sql=sql.Literal("pie"),
                                 ),
                             ],
                         ),
@@ -1338,16 +1330,14 @@ class Migration(DiffMixin, BaseMigration):
                                 ),
                                 ColumnDataSource(
                                     "strike_out",
-                                    transformed_column_value=sql.SQL(
-                                        "(poll_m.pollmethod = 'N')"
-                                    ),
+                                    value_sql=sql.SQL("(poll_m.pollmethod = 'N')"),
                                 ),
                                 ColumnDataSource(
                                     "onehundred_percent_base", "onehundred_percent_base"
                                 ),
                                 ColumnDataSource(
                                     "allow_nota",
-                                    transformed_column_value=sql.SQL(
+                                    value_sql=sql.SQL(
                                         "(poll_m.global_option_id IS NOT NULL)"
                                     ),
                                 ),
@@ -1384,9 +1374,7 @@ class Migration(DiffMixin, BaseMigration):
                                 ),
                                 ColumnDataSource(
                                     "allow_abstain",
-                                    transformed_column_value=sql.SQL(
-                                        "(poll_m.pollmethod = 'YNA')"
-                                    ),
+                                    value_sql=sql.SQL("(poll_m.pollmethod = 'YNA')"),
                                 ),
                             ],
                         ),
@@ -1401,15 +1389,12 @@ class Migration(DiffMixin, BaseMigration):
         collection: str,
         column: str,
         allowed_values: list[Any],
-        allow_null: bool,
         filter_operator: Filter | None = None,
         option_filter_query: str | None = None,
     ) -> str | None:
         arguments: SqlArguments = []
 
         filter_: Filter = Not(FilterOperator(column, "in", allowed_values))
-        if allow_null:
-            filter_ = And(filter_, FilterOperator(column, "!=", None))
         if filter_operator:
             filter_ = And(filter_operator, filter_)
 
@@ -1519,12 +1504,7 @@ class Migration(DiffMixin, BaseMigration):
                             source_table,
                             [JoinOn("poll_id", poll_m, "id")],
                         ),
-                        value_definition=[
-                            ColumnDataSource(
-                                "result",
-                                transformed_column_value=value,
-                            )
-                        ],
+                        value_definition=[ColumnDataSource("result", value_sql=value)],
                     ),
                 ],
             ),

@@ -17,6 +17,10 @@ from tests.system.migrations.base_migration_test import BaseMigrationTestCase
 class TestMigration104(BaseMigrationTestCase):
     migration_number = 104
 
+    def setUp(self) -> None:
+        super().setUp()
+        self.set_up_organization()
+
     @staticmethod
     def _get_meeting_data(
         base: int = 1, extra_data: dict[FullQualifiedId, PartialModel] | None = None
@@ -311,7 +315,6 @@ class TestMigration104(BaseMigrationTestCase):
             },
         )
 
-        self.set_up_organization()
         self.create_entries(meeting_data)
         self._create_users_for_meeting([1, 2, 3, 4], [1])
         self._create_users([21, 22, 23])
@@ -1328,7 +1331,6 @@ class TestMigration104(BaseMigrationTestCase):
             3. state: created -> no poll/result
         """
 
-        self.set_up_organization()
         self.create_entries(self._get_meeting_data())
         self._create_users_for_meeting([1], [1])
 
@@ -1551,7 +1553,6 @@ class TestMigration104(BaseMigrationTestCase):
             meetings_data.update(
                 self._get_meeting_data(i + 1, {f"meeting/{i + 1}": extra_data})
             )
-        self.set_up_organization()
         self.create_entries(meetings_data)
         self.make_migration_request(self.create_migration_manager())
 
@@ -1633,7 +1634,6 @@ class TestMigration104(BaseMigrationTestCase):
     def base_test_check_prerequisites(self, is_analog_poll: bool) -> None:
         meeting_data: dict[FullQualifiedId, PartialModel] = self._get_meeting_data()
 
-        self.set_up_organization()
         self.create_entries(meeting_data)
         self._create_users_for_meeting([1, 2, 3], [1])
         self._create_users([21, 22, 23])
