@@ -56,11 +56,21 @@ class BaseMigration:
         self.logger = logger
         self.verbose = verbose
 
-    def check_prerequisites(self) -> str:
+    def check_env_prerequisites(self) -> str:
         """
         This function can be overridden by subclasses in order to implement the desired behavior.
         Purpose:
-            Checks all prerequisites for the migration.
+            Checks all the environment prerequisites for the migration.
+        Returns:
+            All errors collected. Empty string otherwise.
+        """
+        return ""
+
+    def check_db_prerequisites(self) -> str:
+        """
+        This function can be overridden by subclasses in order to implement the desired behavior.
+        Purpose:
+            Checks data integrity of the tables to be migrated.
         Returns:
             All errors collected. Empty string otherwise.
         """

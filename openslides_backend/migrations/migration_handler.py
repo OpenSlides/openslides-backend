@@ -127,6 +127,10 @@ class MigrationHandler(BaseHandler):
                 )
 
                 # Execute user defined functions or super classes noop.
+                if errors := mig_class.check_db_prerequisites():
+                    raise Exception(
+                        self.get_data_integrity_checks_error(package_name[4:], errors)
+                    )
                 stash = mig_class.data_preparation()
                 self.apply_schema_diff(index)
                 mig_class.data_definition()
@@ -173,16 +177,21 @@ class MigrationHandler(BaseHandler):
                 case MigrationState.MIGRATION_REQUIRED:
                     # Check prerequisites
                     for package_name in self.pending_migrations.values():
-                        mig_class = MigrationHelper.get_migration_class(package_name)
+                        mig_class = MigrationHelper.get_migration_class(package_name)(
+                            self.migration_cursor, self.logger, self.verbose
+                        )
                         mig_name = package_name[4:]
                         self.logger.info("Pre check: " + mig_name + " ...")
-                        if errors := mig_class(
-                            self.migration_cursor, self.logger, self.verbose
-                        ).check_prerequisites():
-                            errors = (
-                                f"Pre check for migration {mig_name} failed.\n{errors}"
+                        if errors := mig_class.check_env_prerequisites():
+                            self.logger.info(
+                                self.get_pre_checks_error(mig_name, errors)
                             )
-                            self.logger.info(errors)
+                        if package_name == self.pending_migrations[0] and (
+                            errors := mig_class.check_db_prerequisites()
+                        ):
+                            self.logger.info(
+                                self.get_data_integrity_checks_error(mig_name, errors)
+                            )
                         else:
                             self.logger.info(
                                 f"Pre check for migration {mig_name} finished successfully."
@@ -220,16 +229,14 @@ class MigrationHandler(BaseHandler):
                         self.logger.info("Pre check: " + mig_name + " ...")
                         if errors := mig_class(
                             self.migration_cursor, self.logger, self.verbose
-                        ).check_prerequisites():
+                        ).check_env_prerequisites():
                             if minimum_required_index:
                                 MigrationHelper.set_database_migration_info(
                                     ver_cursor,
                                     minimum_required_index["min"],
                                     MigrationState.MIGRATION_FAILED,
                                 )
-                            errors = (
-                                f"Pre check for migration {mig_name} failed.\n{errors}"
-                            )
+                            errors = self.get_pre_checks_error(mig_name, errors)
                             self.logger.info(errors)
                             raise MigrationException(errors)
                     MigrationHelper.write_line("migration started")
@@ -278,3 +285,11 @@ class MigrationHandler(BaseHandler):
                 sql.SQL("DELETE FROM version WHERE migration_index = ANY(%s);"),
                 (MigrationHelper.get_unfinalized_indices(ver_cursor),),
             )
+
+    @staticmethod
+    def get_pre_checks_error(mig_name: str, errors: str) -> str:
+        return f"Pre check for migration {mig_name} failed.\n{errors}"
+
+    @staticmethod
+    def get_data_integrity_checks_error(mig_name: str, errors: str) -> str:
+        return f"Data integrity check for migration {mig_name} failed.\n{errors}"

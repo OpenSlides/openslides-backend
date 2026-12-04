@@ -228,7 +228,7 @@ class Migration(BaseMigration):
         "history_entry",
     ]
 
-    def check_prerequisites(self) -> str:
+    def check_env_prerequisites(self) -> str:
         errors = ""
         MigrationHelper.write_line(
             "This is migration 100, part of the OpenSlides 4.3.0 release."

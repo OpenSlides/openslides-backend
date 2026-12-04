@@ -1631,7 +1631,7 @@ class TestMigration104(BaseMigrationTestCase):
             }
         )
 
-    def base_test_check_prerequisites(self, is_analog_poll: bool) -> None:
+    def base_test_check_db_prerequisites(self, is_analog_poll: bool) -> None:
         meeting_data: dict[FullQualifiedId, PartialModel] = self._get_meeting_data()
 
         self.create_entries(meeting_data)
@@ -1846,7 +1846,7 @@ class TestMigration104(BaseMigrationTestCase):
         ), "Expected pre-checks to fail"
 
         expected_errors = (
-            "Pre check for migration 0104_new_vote_service failed.\n"
+            "Data integrity check for migration 0104_new_vote_service failed.\n"
             "Some entries contain forbidden values and can not be migrated:\n\n"
             "Invalid values in poll/state for ids: [1, 2].\n"
             "Value must be one of: ['created', 'finished', 'published'].\n"
@@ -1915,8 +1915,8 @@ class TestMigration104(BaseMigrationTestCase):
             )
         assert result["exception"] == expected_errors
 
-    def test_check_prerequisites_all_errors(self) -> None:
-        self.base_test_check_prerequisites(False)
+    def test_check_db_prerequisites_all_errors(self) -> None:
+        self.base_test_check_db_prerequisites(False)
 
-    def test_check_prerequisites_analog(self) -> None:
-        self.base_test_check_prerequisites(True)
+    def test_check_db_prerequisites_analog(self) -> None:
+        self.base_test_check_db_prerequisites(True)

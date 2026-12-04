@@ -112,7 +112,7 @@ class Migration(DiffMixin, BaseMigration):
         ],
     }
 
-    def check_prerequisites(self) -> str:
+    def check_db_prerequisites(self) -> str:
         errors = []
         # poll/state
         if message := self._check_allowed_values(
