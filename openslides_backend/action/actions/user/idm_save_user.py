@@ -379,7 +379,7 @@ class IdmSaveUser(
             lock_result=False,
             use_changed_models=False,
         )
-        groups_per_meeting: dict[int, dict[str, Any]] = {}
+        groups_per_meeting: dict[int, PartialModel] = {}
         for group in matched_groups.values():
             meeting = meetings[group["meeting_id"]]
             entry = groups_per_meeting.setdefault(
@@ -535,7 +535,7 @@ class IdmSaveUser(
         """Creates and returns a dict of meeting user instances per meeting id. Also creates missing structure levels."""
         mu_exists_per_meeting: dict[int, bool] = {}
         mu_instances: dict[int, dict[str, Any]] = {}
-        for meeting_id, matched_groups in groups_per_meeting.items():
+        for meeting_id, matched_groups in sorted(groups_per_meeting.items()):
             mu_in_db = {}
             if self.user:
                 mu_in_db = (
