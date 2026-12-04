@@ -633,6 +633,15 @@ class UserAddToGroup(UserBaseSamlAccount):
             }
         )
 
+    def test_idm_attribute_key_not_sent(self) -> None:
+        self.set_models({"organization/1": {"idm_identity_key": ""}})
+        self.setup_idm_models()
+        response = self.request("user.idm_save_user", {"username": "Joe"})
+        self.assert_status_code(response, 200)
+        self.app.logger.warning.assert_any_call(  # type: ignore [attr-defined]
+            "SSO login enabled but idm identity key not set in organization."
+        )
+
     def test_idm_attribute_not_sent(self) -> None:
         self.setup_idm_models()
         response = self.request("user.idm_save_user", {"username": "Joe"})
@@ -1434,6 +1443,8 @@ class UserAddToGroup(UserBaseSamlAccount):
         """
         Shows:
             * group added
+            * silent fail if vote weight not decimal eg. string
+            * silent fail if present not accepted value
             * user created and logged in
             * default group removed as it's not legal next to other groups
         """
@@ -1450,6 +1461,8 @@ class UserAddToGroup(UserBaseSamlAccount):
                 "kv_group_attribute": "Delegates",
                 "kv_structure": "structure2",
                 "idpskeyforcommitteemembership": "42231337",
+                "vw": "Iwillfailsilently",
+                "presence": "hontou",
             },
         )
         self.assert_status_code(response, 200)
@@ -1470,6 +1483,12 @@ class UserAddToGroup(UserBaseSamlAccount):
         )
         self.assert_model_exists(
             "group/2", {"meeting_user_ids": [1], "external_id": "Delegates"}
+        )
+        self.app.logger.error.assert_any_call(  # type: ignore [attr-defined]
+            "Saml user with invalid value Iwillfailsilently for vote_weight tried to log in."
+        )
+        self.app.logger.error.assert_any_call(  # type: ignore [attr-defined]
+            "Saml user with invalid value hontou for present tried to log in."
         )
 
     def test_create_user_with_float_vote_weight(self) -> None:

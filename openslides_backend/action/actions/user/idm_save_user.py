@@ -185,9 +185,6 @@ class IdmSaveUser(
                         f"More than one existing user found in database with saml_id {saml_id}"
                     )
 
-    def check_permissions(self, instance: dict[str, Any]) -> None:
-        pass
-
     def create_events(self, instance: dict[str, Any]) -> Iterable[Event]:
         """
         delegated to execute_other_action
@@ -198,13 +195,6 @@ class IdmSaveUser(
         self, instance: dict[str, Any]
     ) -> ActionResultElement | None:
         return {"user_id": instance["id"]}
-
-    def set_defaults(self, instance: dict[str, Any]) -> dict[str, Any]:
-        instance.setdefault("is_active", True)
-        instance.setdefault("is_physical_person", True)
-        instance["can_change_own_password"] = False
-        instance["username"] = self.generate_usernames([instance.get("saml_id", "")])[0]
-        return instance
 
     def transform_to_base_instance(
         self, instance_old: dict[str, Any]
@@ -224,7 +214,13 @@ class IdmSaveUser(
                     instance[model_field] = payload_value
         return instance
 
-    def provision_base_user(self, instance: dict[str, Any]) -> dict[str, Any]:
+    def set_defaults(self, instance: dict[str, Any]) -> None:
+        instance.setdefault("is_active", True)
+        instance.setdefault("is_physical_person", True)
+        instance["can_change_own_password"] = False
+        instance["username"] = self.generate_usernames([instance.get("saml_id", "")])[0]
+
+    def provision_base_user(self, instance: dict[str, Any]) -> None:
         if gender := instance.pop("gender", None):
             gender_dict = self.datastore.filter(
                 "gender",
@@ -254,7 +250,9 @@ class IdmSaveUser(
 
         if self.user:
             # User existed already.
-            instance = {k: v for k, v in instance.items() if v != self.user.get(k)}
+            for k, v in self.user.items():
+                if k in instance and v == instance.get(k):
+                    del instance[k]
             instance["id"] = self.user["id"]
 
             if len(instance) > 1:
@@ -262,15 +260,14 @@ class IdmSaveUser(
                 self.execute_other_action(UserUpdate, [instance])
         else:
             # New User
-            instance = self.set_defaults(instance)
+            self.set_defaults(instance)
             response = self.execute_other_action(UserCreate, [instance])
             if response and response[0]:
                 self.created_user_id = cast(int, response[0].get("id"))
-        return instance
 
     def set_committee_orga_level_permissions(
         self, base_instance: PartialModel, instance: dict[str, Any]
-    ) -> PartialModel:
+    ) -> None:
         allowed_orga_management = [
             OrganizationManagementLevel.CAN_MANAGE_ORGANIZATION,
             OrganizationManagementLevel.CAN_MANAGE_USERS,
@@ -304,12 +301,14 @@ class IdmSaveUser(
                 set(to_manage_committees)
                 - set(base_instance["committee_management_ids"])
             )
-        return base_instance
 
     def match_committees(self, instance: dict[str, Any]) -> list[PartialModel]:
         """Matches all committees that the instances identity_attribute starts with."""
         identity_attribute = self.organization.get("idm_identity_key")
         if not identity_attribute:
+            self.logger.warning(
+                "SSO login enabled but idm identity key not set in organization."
+            )
             return []
         if not (identity_value := instance.get(identity_attribute)):
             raise ActionException(
@@ -646,10 +645,8 @@ class IdmSaveUser(
 
     def base_update_instance(self, instance: dict[str, Any]) -> PartialModel:
         base_instance = self.transform_to_base_instance(instance)
-        base_instance = self.provision_base_user(base_instance)
-        base_instance = self.set_committee_orga_level_permissions(
-            base_instance, instance
-        )
+        self.provision_base_user(base_instance)
+        self.set_committee_orga_level_permissions(base_instance, instance)
 
         # Meeting user provisioning
         if idm_mappers := self.datastore.get_all(
