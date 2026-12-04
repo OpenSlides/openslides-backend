@@ -8,7 +8,6 @@ from psycopg.types.json import Jsonb
 from openslides_backend.action.util.crypto import get_random_string
 from openslides_backend.migrations.migration_helper import MigrationState
 from openslides_backend.services.postgresql.db_connection_handling import os_conn_pool
-from openslides_backend.shared.exceptions import BadCodingException
 from openslides_backend.shared.filters import FilterOperator
 from openslides_backend.shared.patterns import FullQualifiedId
 from openslides_backend.shared.typing import ModelMap, PartialModel
@@ -616,25 +615,7 @@ class TestMigration104(BaseMigrationTestCase):
         }
 
         self.create_entries(polls_data)
-
-        manager = self.create_migration_manager()
-
-        intermediate_result = self.make_migration_request(manager)
-        if intermediate_result["status"] == MigrationState.MIGRATION_FAILED:
-            raise BadCodingException(
-                f"Migration failed with message: {intermediate_result['exception']}."
-            )
-        self.assertEqual(
-            intermediate_result["status"], MigrationState.MIGRATION_RUNNING
-        )
-
-        self.wait_for_migration_thread(self.MAX_WAIT)
-        result = self.get_stats(manager)["stats"]
-        if result["status"] == MigrationState.MIGRATION_FAILED:
-            raise BadCodingException(
-                f"Migration failed with message: {result['exception']}."
-            )
-        self.assert_migration_finalized()
+        self.make_migration_request(self.create_migration_manager())
 
         with os_conn_pool.connection() as conn:
             with conn.cursor() as cur:
@@ -1435,15 +1416,7 @@ class TestMigration104(BaseMigrationTestCase):
                 )
 
         self.create_entries(test_data)
-
-        manager = self.create_migration_manager()
-        intermediate_result = self.make_migration_request(manager)
-        if intermediate_result["status"] == MigrationState.MIGRATION_FAILED:
-            raise BadCodingException(
-                f"Migration failed with message: {intermediate_result['exception']}."
-            )
-        self.wait_for_migration_thread(self.MAX_WAIT)
-        self.assert_migration_finalized()
+        self.make_migration_request(self.create_migration_manager())
 
         expected_data: ModelMap = defaultdict(dict)
         for base in range(2):
@@ -1572,14 +1545,7 @@ class TestMigration104(BaseMigrationTestCase):
             )
         self.set_up_organization()
         self.create_entries(meetings_data)
-        manager = self.create_migration_manager()
-        intermediate_result = self.make_migration_request(manager)
-        if intermediate_result["status"] == MigrationState.MIGRATION_FAILED:
-            raise BadCodingException(
-                f"Migration failed with message: {intermediate_result['exception']}."
-            )
-        self.wait_for_migration_thread(self.MAX_WAIT)
-        self.assert_migration_finalized()
+        self.make_migration_request(self.create_migration_manager())
 
         expected_data = {}
         for i, data in enumerate(
@@ -1866,7 +1832,7 @@ class TestMigration104(BaseMigrationTestCase):
         # TODO: Add test for motion mismatch
         self.create_entries(polls_data)
 
-        result = self.make_migration_request(self.create_migration_manager())
+        result = self.migrate(self.create_migration_manager())
         assert (
             result["status"] == MigrationState.MIGRATION_FAILED
         ), "Expected pre-checks to fail"
