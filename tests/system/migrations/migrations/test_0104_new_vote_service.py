@@ -6,7 +6,6 @@ from typing import Any, Literal
 from psycopg.types.json import Jsonb
 
 from openslides_backend.action.util.crypto import get_random_string
-from openslides_backend.migrations.migration_helper import MigrationState
 from openslides_backend.services.postgresql.db_connection_handling import os_conn_pool
 from openslides_backend.shared.filters import FilterOperator
 from openslides_backend.shared.patterns import FullQualifiedId
