@@ -439,7 +439,7 @@ class IdmSaveUser(
             case "comment":
                 allowed_types = str
             case _:
-                raise ActionException(
+                raise BadCodingException(
                     f"{meeting_user_field} is not a valid saml attribute for meeting mappers."
                 )
         if not isinstance(value, allowed_types):
