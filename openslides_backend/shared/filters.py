@@ -5,6 +5,9 @@ from typing import Any, Literal, Union
 
 from openslides_backend.shared.patterns import FIELD_PATTERN, Field
 
+FilterData = dict[str, Any]
+FilterLiteral = Literal["=", "!=", "<", ">", ">=", "<=", "~=", "%=", "in", "has"]
+
 filter_definitions_schema = {
     "filter": {
         "anyOf": [
@@ -21,7 +24,7 @@ filter_definitions_schema = {
             "value": {},
             "operator": {
                 "type": "string",
-                "enum": ["=", "!=", "<", ">", ">=", "<=", "~=", "%=", "in", "has"],
+                "enum": FilterLiteral,
             },
         },
         "required": ["field", "value", "operator"],
@@ -52,10 +55,6 @@ filter_definitions_schema = {
         "required": ["or_filter"],
     },
 }
-
-
-FilterData = dict[str, Any]
-FilterLiteral = Literal["=", "!=", "<", ">", ">=", "<=", "~=", "%=", "in", "has"]
 
 
 class _FilterBase(ABC):
