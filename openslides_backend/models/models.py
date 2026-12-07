@@ -1519,6 +1519,9 @@ class MeetingUser(Model):
     poll_entitled_user_ids = fields.RelationListField(
         to={"poll_entitled_user": "meeting_user_id"}, is_view_field=True
     )
+    poll_delegated_entitled_user_ids = fields.RelationListField(
+        to={"poll_entitled_user": "delegated_meeting_user_id"}, is_view_field=True
+    )
     chat_message_ids = fields.RelationListField(
         to={"chat_message": "meeting_user_id"}, is_view_field=True
     )
@@ -2552,7 +2555,12 @@ class PollEntitledUser(Model):
     meeting_user_id = fields.RelationField(
         to={"meeting_user": "poll_entitled_user_ids"}
     )
+    delegated_meeting_user_id = fields.RelationField(
+        to={"meeting_user": "poll_delegated_entitled_user_ids"}
+    )
     present = fields.BooleanField(required=True)
+    original_meeting_user_id = fields.IntegerField()
+    original_delegated_meeting_user_id = fields.IntegerField()
 
 
 class PollOption(Model):

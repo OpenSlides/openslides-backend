@@ -160,7 +160,8 @@
             "poll_option_ids": [1, 8],
             "acting_ballot_ids": [1],
             "represented_ballot_ids": [1],
-            "poll_entitled_user_ids": [1]
+            "poll_entitled_user_ids": [1],
+            "poll_delegated_entitled_user_ids": [1]
         },
         "2": {
             "id": 2,

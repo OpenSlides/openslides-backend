@@ -17,6 +17,7 @@ from ....shared.filters import And, FilterOperator, Or
 from ....shared.patterns import (
     Collection,
     CollectionField,
+    Id,
     collection_and_id_from_fqid,
     fqid_from_collection_and_id,
 )
@@ -39,6 +40,7 @@ from ..motion_working_group_speaker.delete import MotionWorkingGroupSpeakerDelet
 from ..motion_working_group_speaker.update import MotionWorkingGroupSpeakerUpdateAction
 from ..personal_note.create import PersonalNoteCreateAction
 from ..personal_note.update import PersonalNoteUpdateAction
+from ..poll_entitled_user.update import PollEntitledUserUpdate
 from ..speaker.create_for_merge import SpeakerCreateForMerge
 from ..speaker.delete import SpeakerDeleteAction
 from ..speaker.update import SpeakerUpdate
@@ -254,16 +256,15 @@ class UserMergeTogether(
             ]
         ):
             meeting_user_via_user_payloads = []
-            for payload_index in range(len(update_payloads)):
-                current = update_payloads[payload_index]
+            for payload in update_payloads:
                 meeting_user_via_user_payloads.append(
                     {
                         "id": main_user_id,
-                        "meeting_id": current["meeting_id"],
+                        "meeting_id": payload["meeting_id"],
                         **{
-                            field: current.pop(field)
+                            field: payload.pop(field)
                             for field in UserMixin.transfer_field_list
-                            if field in current
+                            if field in payload
                         },
                     }
                 )
@@ -303,6 +304,7 @@ class UserMergeTogether(
             if len(meeting_user_update_payloads):
                 for payload in meeting_user_update_payloads:
                     payload.pop("meeting_id")
+                self.handle_poll_entitled_users(meeting_user_update_payloads)
                 self.execute_other_action(
                     MeetingUserUpdate, meeting_user_update_payloads
                 )
@@ -391,6 +393,63 @@ class UserMergeTogether(
             self.execute_other_action(
                 UserDelete,
                 [{"id": id_} for id_ in to_delete],
+            )
+
+    def handle_poll_entitled_users(
+        self, meeting_user_update_payloads: list[PartialModel]
+    ) -> None:
+        entitled_user_id_to_primary_mu_id: dict[Id, PartialModel] = defaultdict(dict)
+        relation_sides = [
+            (
+                "poll_entitled_user_ids",
+                "meeting_user_id",
+            ),
+            (
+                "poll_delegated_entitled_user_ids",
+                "delegated_meeting_user_id",
+            ),
+        ]
+        for payload in meeting_user_update_payloads:
+            for meeting_user_field, poll_entitled_user_field in relation_sides:
+                for id_ in payload.pop(meeting_user_field, []):
+                    entitled_user_id_to_primary_mu_id[id_][poll_entitled_user_field] = (
+                        payload["id"]
+                    )
+        if entitled_user_id_to_primary_mu_id:
+            db_entitled_users = self.datastore.get_many(
+                [
+                    GetManyRequest(
+                        "poll_entitled_user",
+                        list(entitled_user_id_to_primary_mu_id.keys()),
+                        [
+                            "meeting_user_id",
+                            "delegated_meeting_user_id",
+                            "original_meeting_user_id",
+                            "original_delegated_meeting_user_id",
+                        ],
+                    )
+                ]
+            )["poll_entitled_user"]
+            poll_entitled_user_payloads = []
+            for id_, db_model in db_entitled_users.items():
+                instance_data = {}
+                for field in ["meeting_user_id", "delegated_meeting_user_id"]:
+                    if (
+                        primary_mu_id := entitled_user_id_to_primary_mu_id[id_].get(
+                            field
+                        )
+                    ) and primary_mu_id != (db_mu_id := db_model.get(field)):
+                        instance_data[field] = primary_mu_id
+                        original_value_field = f"original_{field}"
+                        if (
+                            db_mu_id is not None
+                            and original_value_field not in db_model
+                        ):
+                            instance_data[original_value_field] = db_mu_id
+                if instance_data:
+                    poll_entitled_user_payloads.append({"id": id_, **instance_data})
+            self.execute_other_action(
+                PollEntitledUserUpdate, poll_entitled_user_payloads
             )
 
     def check_polls(self, into: PartialModel, other_models: list[PartialModel]) -> None:
