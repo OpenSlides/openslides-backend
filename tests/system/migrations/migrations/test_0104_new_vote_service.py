@@ -2,10 +2,12 @@ from collections import defaultdict
 from decimal import Decimal
 from json import dumps
 from typing import Any, Literal
+from unittest.mock import call
 
 from psycopg.types.json import Jsonb
 
 from openslides_backend.action.util.crypto import get_random_string
+from openslides_backend.migrations.migration_helper import MigrationState
 from openslides_backend.services.postgresql.db_connection_handling import os_conn_pool
 from openslides_backend.shared.filters import FilterOperator
 from openslides_backend.shared.patterns import FullQualifiedId
@@ -1917,3 +1919,50 @@ class TestMigration104(BaseMigrationTestCase):
 
     def test_check_db_prerequisites_analog(self) -> None:
         self.base_test_check_db_prerequisites(True)
+
+    def test_pre_check_route(self) -> None:
+        # Pre-checks run successfully
+        result = self.run_pre_checks(self.create_migration_manager_with_logger())
+        assert result == {
+            "status": MigrationState.MIGRATION_REQUIRED,
+            "output": "Pre check for migration 0104_new_vote_service finished successfully.\n",
+        }
+        self.assertEqual(self.get_migration_state(), MigrationState.MIGRATION_REQUIRED)
+        self.logger.info.assert_called_with(
+            "Pre check for migration 0104_new_vote_service finished successfully."
+        )
+        assert not any(
+            ["failed" in str(mock_call) for mock_call in self.logger.mock_calls]
+        )
+
+        # Pre-checks fail
+        self.create_entries(
+            {
+                **self._get_meeting_data(),
+                **self._get_motion_data(),
+                **self._get_poll_data(1, "motion/1", state="started"),
+            }
+        )
+        result = self.run_pre_checks(self.create_migration_manager_with_logger())
+
+        expected_error = (
+            "Some entries contain forbidden values and can not be migrated:\n"
+            "\n"
+            "Invalid values in poll/state for ids: [1].\n"
+            "Value must be one of: ['created', 'finished', 'published'].\n"
+            "Found invalid values: ['started']."
+        )
+        assert result == {
+            "status": MigrationState.MIGRATION_REQUIRED,
+            "output": f"{expected_error}\n",
+        }
+        self.assertEqual(self.get_migration_state(), MigrationState.MIGRATION_REQUIRED)
+        self.logger.info.assert_called_with(
+            f"Data integrity check for migration 0104_new_vote_service failed.\n{expected_error}"
+        )
+        self.assertNotIn(
+            call(
+                "Pre check for migration 0104_new_vote_service finished successfully."
+            ),
+            self.logger.mock_calls,
+        )

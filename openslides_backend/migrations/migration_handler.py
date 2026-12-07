@@ -182,20 +182,25 @@ class MigrationHandler(BaseHandler):
                         )
                         mig_name = package_name[4:]
                         self.logger.info("Pre check: " + mig_name + " ...")
-                        if errors := mig_class.check_env_prerequisites():
+
+                        if env_errors := mig_class.check_env_prerequisites():
                             self.logger.info(
-                                self.get_pre_checks_error(mig_name, errors)
+                                self.get_pre_checks_error(mig_name, env_errors)
                             )
-                        if package_name == self.pending_migrations[0] and (
-                            errors := mig_class.check_db_prerequisites()
-                        ):
+
+                        if package_name == next(
+                            iter(self.pending_migrations.values())
+                        ) and (db_errors := mig_class.check_db_prerequisites()):
                             self.logger.info(
-                                self.get_data_integrity_checks_error(mig_name, errors)
+                                self.get_data_integrity_checks_error(
+                                    mig_name, db_errors
+                                )
                             )
-                        else:
-                            self.logger.info(
-                                f"Pre check for migration {mig_name} finished successfully."
-                            )
+
+                        if not env_errors and not db_errors:
+                            success_string = f"Pre check for migration {mig_name} finished successfully."
+                            self.logger.info(success_string)
+                            MigrationHelper.write_line(success_string)
                 case _:
                     raise MigrationException(
                         f"{state} not allowed when executing pre-check command."

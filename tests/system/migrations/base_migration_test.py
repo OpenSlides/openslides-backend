@@ -9,7 +9,7 @@ from threading import Lock
 from typing import Any, cast
 from unittest import TestCase
 from unittest.mock import DEFAULT as mockdefault
-from unittest.mock import Mock, patch
+from unittest.mock import MagicMock, Mock, patch
 from zoneinfo import ZoneInfo
 
 from psycopg import Cursor, sql
@@ -74,6 +74,8 @@ class BaseMigrationTestCase(TestCase):
         """
         # Create services
         self.app = create_action_test_application()
+        self.logger = cast(MagicMock, self.app.logger)
+        self.logger.getLogger.return_value = self.logger
 
         # Set up state before migration 100
 
@@ -120,6 +122,9 @@ class BaseMigrationTestCase(TestCase):
         cls.apply_fresh_relational_schema()
         super().tearDownClass()
 
+    def create_migration_manager_with_logger(self) -> MigrationManager:
+        return MigrationManager(Mock(), Mock(), self.logger)
+
     def create_migration_manager(self) -> MigrationManager:
         return MigrationManager(Mock(), Mock(), Mock())
 
@@ -147,7 +152,7 @@ class BaseMigrationTestCase(TestCase):
         else:
             assert (
                 stats["status"] == MigrationState.FINALIZED
-            ), f"Migration failed with message: {stats['stats']['exception']}."
+            ), f"Migration failed with message: {stats['exception']}."
         return stats
 
     @staticmethod
@@ -239,7 +244,7 @@ class BaseMigrationTestCase(TestCase):
             if re.match("mig_\\d{4}", f[:8]) and int(f[4:8]) < self.migration_number
         ]:
             with patch("os.listdir", return_value=filenames):
-                manager = MigrationManager(Mock(), Mock(), Mock())
+                manager = self.create_migration_manager()
                 result = manager.handle_request({"cmd": "migrate", "verbose": True})
                 self.cleanup_helper_class()
                 with get_new_os_conn() as conn:

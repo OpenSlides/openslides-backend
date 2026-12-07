@@ -3,6 +3,7 @@ from typing import Any
 from psycopg import sql
 
 from openslides_backend.migrations.base import BaseMigration
+from openslides_backend.migrations.migration_helper import MigrationHelper
 from openslides_backend.migrations.patterns import (
     ColumnDataSource,
     ColumnRef,
@@ -430,10 +431,12 @@ class Migration(DiffMixin, BaseMigration):
                 )
 
         if errors:
-            errors = [
-                "Some entries contain forbidden values and can not be migrated:"
-            ] + errors
-            return "\n\n".join(errors)
+            errors_str = "\n\n".join(
+                ["Some entries contain forbidden values and can not be migrated:"]
+                + errors
+            )
+            MigrationHelper.write_line(errors_str)
+            return errors_str
         return ""
 
     def data_manipulation(self, stash: dict[str, Any] | None) -> None:
