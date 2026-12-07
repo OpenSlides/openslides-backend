@@ -137,9 +137,9 @@ class UserCommonSamlAccount(UserBaseSamlAccount):
             },
         )
         self.assert_model_exists("gender/5", {"name": "cloud"})
-        self.logger.debug.assert_any_call("No idm mappers configured.")
-        self.logger.debug.assert_any_call(
-            "Discarding email/email for general account information."
+        self.assert_any_debug_call("No idm mappers configured.")
+        self.assert_any_debug_call(
+            "Discarding %s/%s for general account information.", "email", "email"
         )
 
 
@@ -213,8 +213,8 @@ class UserCreateSamlAccount(UserBaseSamlAccount):
                 "is_physical_person": True,
             },
         )
-        self.logger.debug.assert_any_call(
-            f"IDP sent additional unused data. {['111222333', 'second']}"
+        self.assert_any_debug_call(
+            "IDP sent additional unused data. %s", ["111222333", "second"]
         )
 
     def test_create_saml_account_username_exists(self) -> None:
@@ -350,7 +350,7 @@ class UserUpdateSamlAccount(UserBaseSamlAccount):
         )
         self.assert_status_code(response, 200)
         self.assert_model_exists("user/78", user_data)
-        self.logger.debug.assert_any_call("No changes to user/78. Skipping UserUpdate.")
+        self.assert_any_debug_call("No changes to user/%s. Skipping UserUpdate.", 78)
 
     def test_create_saml_account_all_fields_mixed_changes(self) -> None:
         self.set_models(
@@ -398,8 +398,10 @@ class UserUpdateSamlAccount(UserBaseSamlAccount):
                 "is_physical_person": True,
             },
         )
-        self.logger.debug.assert_any_call(
-            "Discarding pronoun/pronoun for general account information because it's empty."
+        self.assert_any_debug_call(
+            "Discarding %s/%s for general account information because it's empty.",
+            "pronoun",
+            "pronoun",
         )
 
     def test_gender_to_none(self) -> None:
@@ -667,8 +669,8 @@ class UserAddToGroup(UserBaseSamlAccount):
 
     def test_no_matched_committee(self) -> None:
         self.base_no_matched_committee(use_super_admin=False)
-        self.logger.debug.assert_any_call(
-            "No committee matched with identity value 1337 for user/2"
+        self.assert_any_debug_call(
+            "No committee matched with identity value %s for user/%s", "1337", 2
         )
 
     def test_no_matched_committee_superadmin(self) -> None:
@@ -734,9 +736,6 @@ class UserAddToGroup(UserBaseSamlAccount):
         )
         self.assert_status_code(response, 200)
         self.assert_model_exists("user/2", {"committee_management_ids": [1, 60]})
-        # self.logger.debug.assert_any_call(
-        #     "No meeting found with enabled idm matching."
-        # )
 
     def test_match_one_committee_many_meetings(self) -> None:
         """Also tests multiple meetings per committee."""
@@ -806,7 +805,7 @@ class UserAddToGroup(UserBaseSamlAccount):
             "meeting_user/1", {"group_ids": [4], "structure_level_ids": None}
         )
         self.assert_model_not_exists("meeting_user/2")
-        self.logger.debug.assert_any_call("No groups found in idm matching.")
+        self.assert_any_debug_call("No groups found in idm matching.")
 
     def test_meeting_disabled(self) -> None:
         self.set_models({"meeting/1": {"enable_idm_matching": False}})
@@ -829,7 +828,7 @@ class UserAddToGroup(UserBaseSamlAccount):
         self.assert_model_not_exists("structure_level/2")
         self.assert_model_exists("meeting_user/1", {"meeting_id": 4})
         self.assert_model_not_exists("meeting_user/2")
-        self.logger.debug.assert_any_call("Meetings {1} not enabled for idm matching.")
+        self.assert_any_debug_call("Meetings %s not enabled for idm matching.", {1})
 
     def test_create_user_with_multi_membership(self) -> None:
         """
@@ -1101,7 +1100,7 @@ class UserAddToGroup(UserBaseSamlAccount):
                 "regex": "Del.*Admin",  # doesn't map since every entry is checked individually
                 "mapper_id": 1,
             },
-            2: {"idm_field": "eery_number", "regex": "5", "mapper_id": 2},
+            2: {"idm_field": "eery_number", "regex": "6", "mapper_id": 2},
             3: {"idm_field": "membership-list", "regex": "Delegates", "mapper_id": 2},
         }
         self.setup_idm_models()
@@ -1114,7 +1113,7 @@ class UserAddToGroup(UserBaseSamlAccount):
                 "participant_number": "MG_1254",
                 "idp_group_attribute": "Delegates",
                 "kv_member_number": "KV_Könighols",
-                "eery_number": 5,
+                "eery_number": 666,
                 "membership-list": ["Delegates", "Admin"],
                 "kv_email": "hols@holz.de",
                 "participant_kv_number": "MG_1254",
@@ -1178,11 +1177,30 @@ class UserAddToGroup(UserBaseSamlAccount):
             "structure_level/2",
             {"meeting_user_ids": [2], "name": "structure2"},
         )
-        self.logger.debug.assert_any_call(
-            "No entry in committee_management_list None for user/2."
+        self.assert_any_debug_call(
+            "No entry in committee_management_list %s for user/%s.", None, 2
         )
-        self.logger.debug.assert_any_call(
-            "mapper/1s idp value ['Delegates', 'Admin'] did not result condition to true. {'id': 1, 'idm_field': 'membership-list', 'regex': 'Del.*Admin', 'mapper_id': 1}"
+        self.assert_any_debug_call(
+            "mapper/%ss IdP value %s did not satisfy the condition. %s",
+            1,
+            ["Delegates", "Admin"],
+            {
+                "id": 1,
+                "idm_field": "membership-list",
+                "regex": "Del.*Admin",
+                "mapper_id": 1,
+            },
+        )
+        self.assert_any_debug_call(
+            "mapper/%ss successful, however, IdP value %s did not satisfy the condition when full matching. %s",
+            2,
+            [666],
+            {
+                "id": 2,
+                "idm_field": "eery_number",
+                "regex": "6",
+                "mapper_id": 2,
+            },
         )
 
     def test_create_user_mapping_no_mapping(self) -> None:
@@ -1531,11 +1549,13 @@ class UserAddToGroup(UserBaseSamlAccount):
         self.logger.error.assert_any_call(
             "Saml user with invalid value hontou for present tried to log in."
         )
-        self.logger.debug.assert_any_call(
-            "Neither value nor default for structure_level_ids and mapping/1."
+        self.assert_any_debug_call(
+            "Neither value nor default for %s and mapping/%s.", "structure_level_ids", 1
         )
-        self.logger.debug.assert_any_call(
-            "Removed the default group for user/1 in meeting/1 since other groups exist for this user."
+        self.assert_any_debug_call(
+            "Removed the default group for user/%s in meeting/%s since other groups exist for this user.",
+            1,
+            1,
         )
 
     def test_create_user_with_float_vote_weight(self) -> None:
@@ -1668,6 +1688,6 @@ class UserAddToGroup(UserBaseSamlAccount):
                 "number": "MG_1254",
             },
         )
-        self.logger.debug.assert_any_call(
+        self.assert_any_debug_call(
             "mapping/4: override_default not allowed for user with set default_vote_weight."
         )

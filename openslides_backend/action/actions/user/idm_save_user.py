@@ -79,7 +79,11 @@ class IdmSaveUser(
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)
         self.user: PartialModel = {}
-        self.created_user_id = 0
+        self.saml_user_id = 0
+
+    def log_debug(self, *args: Any) -> None:
+        # mypy would raise a call-arg error without this method.
+        self.logger.debug(*args)
 
     def validate_instance(self, instance: dict[str, Any]) -> None:
         if not self.organization.get("saml_enabled"):
@@ -140,7 +144,7 @@ class IdmSaveUser(
         if isinstance(to_unwrap, list):
             if len_ := len(to_unwrap):
                 if len_ > 1:
-                    self.logger.debug(f"IDP sent additional unused data. {to_unwrap}")
+                    self.log_debug("IDP sent additional unused data. %s", to_unwrap)
                 return to_unwrap[0]
         return to_unwrap
 
@@ -216,12 +220,16 @@ class IdmSaveUser(
                 if payload_value not in (None, []):
                     instance[model_field] = payload_value
                 else:
-                    self.logger.debug(
-                        f"Discarding {model_field}/{payload_field} for general account information because it's empty."
+                    self.log_debug(
+                        "Discarding %s/%s for general account information because it's empty.",
+                        model_field,
+                        payload_field,
                     )
             else:
-                self.logger.debug(
-                    f"Discarding {model_field}/{payload_field} for general account information.",
+                self.log_debug(
+                    "Discarding %s/%s for general account information.",
+                    model_field,
+                    payload_field,
                 )
         return instance
 
@@ -264,21 +272,21 @@ class IdmSaveUser(
             for k, v in self.user.items():
                 if k in instance and v == instance.get(k):
                     del instance[k]
-            instance["id"] = self.user["id"]
+            self.saml_user_id = instance["id"] = self.user["id"]
 
             if len(instance) > 1:
                 # New orga level user data exists.
                 self.execute_other_action(UserUpdate, [instance])
             else:
-                self.logger.debug(
-                    f"No changes to user/{self.user['id']}. Skipping UserUpdate."
+                self.log_debug(
+                    "No changes to user/%s. Skipping UserUpdate.", self.saml_user_id
                 )
         else:
             # New User
             self.set_defaults(instance)
             response = self.execute_other_action(UserCreate, [instance])
             if response and response[0]:
-                self.created_user_id = cast(int, response[0].get("id"))
+                self.saml_user_id = cast(int, response[0].get("id"))
 
     def set_committee_orga_level_permissions(
         self, base_instance: PartialModel, instance: dict[str, Any]
@@ -296,7 +304,7 @@ class IdmSaveUser(
             ):
                 base_instance["organization_management_level"] = orga_level
         else:
-            self.logger.debug(f"Malformed organization management level {orga_level}.")
+            self.log_debug("Malformed organization management level %s.", orga_level)
 
         committee_management_key = self.organization.get(
             "idm_committee_management_key", ""
@@ -319,8 +327,10 @@ class IdmSaveUser(
                 - set(base_instance["committee_management_ids"])
             )
         else:
-            self.logger.debug(
-                f"No entry in committee_management_list {committee_management_list} for user/{base_instance['id']}."
+            self.log_debug(
+                "No entry in committee_management_list %s for user/%s.",
+                committee_management_list,
+                base_instance["id"],
             )
 
     def match_committees(self, instance: dict[str, Any]) -> list[PartialModel]:
@@ -342,8 +352,10 @@ class IdmSaveUser(
             query, arguments=[identity_value]
         )
         if not matched_committees:
-            self.logger.debug(
-                f"No committee matched with identity value {identity_value} for user/{self.user['id'] if self.user else self.created_user_id}"
+            self.log_debug(
+                "No committee matched with identity value %s for user/%s",
+                identity_value,
+                self.saml_user_id,
             )
         return matched_committees
 
@@ -365,13 +377,19 @@ class IdmSaveUser(
                 if not isinstance(idp_value, list):
                     idp_value = [idp_value]
                 if not any(regex.search(str(entry)) for entry in idp_value):
-                    self.logger.debug(
-                        f"mapper/{mapper_id}s idp value {idp_value} did not result condition to true. {condition}"
+                    self.log_debug(
+                        "mapper/%ss IdP value %s did not satisfy the condition. %s",
+                        mapper_id,
+                        idp_value,
+                        condition,
                     )
                     break
                 if not any(regex.fullmatch(str(entry)) for entry in idp_value):
-                    self.logger.debug(
-                        f"mapper/{mapper_id}s idp value {idp_value} did not result condition to true when full matching. {condition}"
+                    self.log_debug(
+                        "mapper/%ss successful, however, IdP value %s did not satisfy the condition when full matching. %s",
+                        mapper_id,
+                        idp_value,
+                        condition,
                     )
             else:
                 mappers.append(idm_mapper)
@@ -402,9 +420,11 @@ class IdmSaveUser(
             use_changed_models=False,
         )
         if len(to_match_meetings) != len(meetings):
-            self.logger.debug(
-                f"Meetings {to_match_meetings - set(meetings)} not enabled for idm matching."
-            )
+            if self.env.OPENSLIDES_LOGLEVEL in ("NOTSET", "DEBUG"):
+                self.log_debug(
+                    "Meetings %s not enabled for idm matching.",
+                    to_match_meetings - set(meetings),
+                )
         matched_groups = self.datastore.filter(
             "group",
             And(
@@ -416,7 +436,7 @@ class IdmSaveUser(
             use_changed_models=False,
         )
         if to_match_groups and not matched_groups:
-            self.logger.debug("No groups found in idm matching.")
+            self.log_debug("No groups found in idm matching.")
         groups_per_meeting: dict[int, PartialModel] = {}
         for group in matched_groups.values():
             meeting = meetings[group["meeting_id"]]
@@ -456,8 +476,10 @@ class IdmSaveUser(
                 ):
                     ok = False
                     saml_id = instance.get(self.saml_attr_mapping["saml_id"])
-                    self.logger.debug(
-                        f"The data '{value}' send for vote_weight of user '{saml_id}' must be invalid, eg. float or badly formatted string."
+                    self.log_debug(
+                        "The data '%s' send for vote_weight of user '%s' must be invalid, eg. float or badly formatted string.",
+                        value,
+                        saml_id,
                     )
             case "structure_level_ids":
                 allowed_types = str | list
@@ -528,7 +550,7 @@ class IdmSaveUser(
                             value = f"{whole}.{fractional:0<6}"
                         mu_instance[os_field] = value
                     else:
-                        self.logger.debug(
+                        self.log_debug(
                             f"mapping/{idm_mapping['id']}: override_default not allowed for user with set default_vote_weight."
                         )
                 case "present":
@@ -552,8 +574,10 @@ class IdmSaveUser(
                         f"No OpenSlides field {os_field} configured for idm mapping."
                     )
         else:
-            self.logger.debug(
-                f"Neither value nor default for {os_field} and mapping/{idm_mapping['id']}."
+            self.log_debug(
+                "Neither value nor default for %s and mapping/%s.",
+                os_field,
+                idm_mapping["id"],
             )
 
     def resolve_group_ids(
@@ -567,9 +591,12 @@ class IdmSaveUser(
         result = matched_ids | existing_ids
         if default_group_id in result:
             result.remove(default_group_id)
-            self.logger.debug(
-                f"Removed the default group for user/{self.user['id'] if self.user else self.created_user_id} in meeting/{next(iter(matched_groups))['meeting_id']} since other groups exist for this user."
-            )
+            if self.env.OPENSLIDES_LOGLEVEL in ("NOTSET", "DEBUG"):
+                self.log_debug(
+                    "Removed the default group for user/%s in meeting/%s since other groups exist for this user.",
+                    self.saml_user_id,
+                    next(iter(matched_groups))["meeting_id"],
+                )
         return sorted(result)
 
     def get_mapped_mu_data(
@@ -588,7 +615,7 @@ class IdmSaveUser(
                     get_meeting_user(
                         self.datastore,
                         meeting_id,
-                        self.user["id"],
+                        self.saml_user_id,
                         ["group_ids", "structure_level_ids"],
                     )
                     or {}
@@ -596,7 +623,7 @@ class IdmSaveUser(
             mu_exists_per_meeting[meeting_id] = bool(mu_in_db)
             mu_instances[meeting_id] = {
                 # id used by UserUpdate
-                "id": self.user["id"] if self.user else self.created_user_id,
+                "id": self.saml_user_id,
                 "meeting_id": meeting_id,
                 "group_ids": self.resolve_group_ids(
                     matched_groups["groups"],  # type: ignore [arg-type]
@@ -724,5 +751,5 @@ class IdmSaveUser(
                 self.resolve_structure_level_ids(mu_instances)
                 self.execute_other_action(UserUpdate, list(mu_instances.values()))
         else:
-            self.logger.debug("No idm mappers configured.")
+            self.log_debug("No idm mappers configured.")
         return base_instance

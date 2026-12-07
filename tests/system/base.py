@@ -385,6 +385,25 @@ class BaseSystemTestCase(TestCase):
         )
         self.assertEqual(db_count, count)
 
+    def assert_any_debug_call(self, *args: Any, **kwargs: Any) -> None:
+        try:
+            self.logger.debug.assert_any_call(*args, **kwargs)
+        except AssertionError as e:
+            e.args = (
+                str(e)
+                + "\n"
+                + "\n".join(
+                    ", ".join(
+                        [
+                            *(repr(arg) for arg in called_args),
+                            *(f"{k}={repr(v)}" for k, v in called_kwargs.items()),
+                        ]
+                    )
+                    for called_args, called_kwargs in self.logger.debug.call_args_list
+                ),
+            )
+            raise e
+
     def create_meeting(self, base: int = 1, meeting_data: PartialModel = {}) -> None:
         """
         Creates meeting with id 1, committee 60 and groups with ids 1(Default), 2(Admin), 3 by default.
