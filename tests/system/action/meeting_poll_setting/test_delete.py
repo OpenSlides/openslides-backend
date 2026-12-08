@@ -1,4 +1,3 @@
-from typing import Any
 
 from tests.system.action.base import BaseActionTestCase
 
