@@ -1,9 +1,11 @@
 import logging
 import os
 from typing import Any
+
 import requests
 
 from openslides_backend.shared.exceptions import ActionException
+
 from ..action import Action
 
 logger = logging.getLogger(__name__)
@@ -96,22 +98,30 @@ class IDPMixin(Action):
         except Exception as e:
             raise ActionException(f"Error finding user: {e}") from e
 
-    def _scim_user_request_body(self, os_id: int, password: str, username: str, givenname: str, familyname: str, email:str) -> Any | None:
+    def _scim_user_request_body(
+        self,
+        os_id: int,
+        password: str,
+        username: str,
+        givenname: str,
+        familyname: str,
+        email: str,
+    ) -> Any | None:
         return {
-                    "schemas": ["urn:ietf:params:scim:schemas:core:2.0:User"],
-                    "externalId": str(os_id),
-                    **({"password": password} if password else {}),
-                    "username": username,
-                    "name": {
-                        "givenName": givenname,
-                        "familyName": familyname,
-                    },
-                    "emails": [
-                        {
-                            "value": email,
-                        }
-                    ],
+            "schemas": ["urn:ietf:params:scim:schemas:core:2.0:User"],
+            "externalId": str(os_id),
+            **({"password": password} if password else {}),
+            "username": username,
+            "name": {
+                "givenName": givenname,
+                "familyName": familyname,
+            },
+            "emails": [
+                {
+                    "value": email,
                 }
+            ],
+        }
 
     def create_user(self, user: dict, password: str = "") -> None:
         idp_admin_access_token = self._get_admin_key()
@@ -130,7 +140,9 @@ class IDPMixin(Action):
             ## Upload OS user to IDP
             response = requests.post(
                 f"{self.idp_scim_route}{idp_org_id}/Users",
-                json=self._scim_user_request_body(os_id, password, username, givenname, familyname, email),
+                json=self._scim_user_request_body(
+                    os_id, password, username, givenname, familyname, email
+                ),
                 headers={
                     "Authorization": f"Bearer {idp_admin_access_token}",
                     "Host": f"{self.external_host}",
@@ -145,7 +157,7 @@ class IDPMixin(Action):
             raise ActionException(f"Error creating user: {e}") from e
 
     def create_user_bulk(self, users: list[dict[str, Any]]) -> None:
-        if len(users) <= 0:
+        if len(users) == 0:
             return
         elif len(users) == 1:
             self.create_user(users[0])
@@ -163,11 +175,15 @@ class IDPMixin(Action):
             givenname = user.get("first_name") or username
             familyname = user.get("last_name") or username
             password = user.get("default_password")
+            if not password:
+                password = ""
             item = {
                 "method": "POST",
                 "path": "/Users",
                 "bulkId": f"user-{ndx}",
-                "data": self._scim_user_request_body(os_id, password, username, givenname, familyname, email),
+                "data": self._scim_user_request_body(
+                    os_id, password, username, givenname, familyname, email
+                ),
             }
             operations.append(item)
 
@@ -233,7 +249,6 @@ class IDPMixin(Action):
                 self.idp_error(response)
         except Exception as e:
             raise ActionException(f"Error deleting user: {e}") from e
-
 
     # Logs user out and thereby revokes any active session of user
     def revoke_all_sessions_of_user(self, instance: dict[str, Any]) -> None:
@@ -374,7 +389,7 @@ class IDPMixin(Action):
             )
             idp_id = self.get_idp_id(filter_response)
 
-            ## Send request
+            ## Change email of IDP user
             response = requests.patch(
                 f"{self.idp_scim_route}{idp_org_id}/Users/{idp_id}",
                 json={
@@ -414,7 +429,7 @@ class IDPMixin(Action):
             )
             idp_id = self.get_idp_id(filter_response)
 
-            ## Send Request
+            ## Change username of IDP user
             response = requests.patch(
                 f"{self.idp_scim_route}{idp_org_id}/Users/{idp_id}",
                 json={
@@ -453,7 +468,7 @@ class IDPMixin(Action):
             )
             idp_id = self.get_idp_id(filter_response)
 
-            ## Send request
+            ## Change password of IDP user
             response = requests.patch(
                 f"{self.idp_scim_route}{idp_org_id}/Users/{idp_id}",
                 json={
