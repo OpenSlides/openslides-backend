@@ -167,7 +167,7 @@ class IDPMixin(Action):
             raise ActionException(f"Error finding user: {e}")
 
     def create_user(
-        self, user: dict[str, Any], password: str, user_is_instance: bool
+        self, user: dict[str, Any], password: str, password_is_encrypted: bool, user_is_instance: bool
     ) -> str:
         idp_admin_access_token = self._get_admin_key()
 
@@ -182,14 +182,10 @@ class IDPMixin(Action):
             self.find_and_remove_similar_idp_users(user)
 
             try:
-                # Upload OS user to IDP
-                response = requests.post(
-                    self.idp_admin_route + "users/new",
-                    json={
+                json_payload = {
                         "username": username,
                         "organizationId": self._get_organization_id(),
                         "human": {
-                            "hashedPassword": {"hash": password},
                             "profile": {
                                 "givenName": username,
                                 "familyName": username,
@@ -204,7 +200,17 @@ class IDPMixin(Action):
                                 ).decode("ascii"),
                             },
                         ],
-                    },
+                    }
+                if password:
+                    if password_is_encrypted:
+                        json_payload["human"]["hashedPassword"] = {"hash": f"{password}"}
+                    else:
+                        json_payload["human"]["password"] = {"hash": f"{password}"}
+
+                # Upload OS user to IDP
+                response = requests.post(
+                    self.idp_admin_route + "users/new",
+                    json=json_payload,
                     headers={
                         "Authorization": f"Bearer {idp_admin_access_token}",
                         "Host": f"{self.external_host}",

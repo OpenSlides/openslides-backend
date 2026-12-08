@@ -44,7 +44,7 @@ class IDPMagicLinkMixin(Action):
         except Exception as e:
             raise Exception(f"Error reading admin pat file: {e}")
 
-    def create_magic_link(self, idp_id: str) -> str:
+    def create_magic_link(self, idp_id: str, meeting_id: str) -> str:
         token = secrets.token_urlsafe(32)
         token_hash = hashlib.sha256(token.encode()).hexdigest()
 
@@ -61,7 +61,8 @@ class IDPMagicLinkMixin(Action):
                             fields={
                                 "token_hash": token_hash,
                                 "idp_id": idp_id,
-                                "timestamp": datetime.now(timezone.utc)
+                                "timestamp": datetime.now(timezone.utc),
+                                "meeting_id": meeting_id
                             },
                         )
                     ]

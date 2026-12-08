@@ -36,7 +36,7 @@ class SendMagicLink(
         self.logger.warning("Send magic link action called")
 
         # Create the magic link
-        magicLink = self.create_magic_link(instance["idp_id"])
+        magicLink = self.create_magic_link(instance["idp_id"], "1")
 
         # Send it to users email
         self.send_magic_link_to(magicLinkURL, instance["email"], instance["username"])

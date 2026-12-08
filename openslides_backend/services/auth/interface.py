@@ -26,12 +26,6 @@ class AuthenticationService(Protocol):
         Throws an exception, if the request is invalid
         """
 
-    def hash(self, toHash: str) -> str:
-        """
-        Hashes a given value. A random salt (64bit) is generated and added to the hashed value.
-        Returns the hashed value. The hashed value is structured as follows: [salt + hash].
-        """
-
     def is_equal(self, toHash: str, toCompare: str) -> bool:
         """
         Compares a given value with an given hash.

@@ -165,7 +165,7 @@ class AuthenticationOIDC(AuthenticationService):
 
     def decode_logout_token(self, encoded_logout_token: str) -> str:
         # Extract session ID
-        claims = self._extract_claims(encoded_logout_token, "")
+        claims = self._extract_claims(encoded_logout_token)
 
         # Required per OIDC backchannel logout: events must include the backchannel logout event
         backchannel_event_key = "http://schemas.openid.net/event/backchannel-logout"
@@ -191,14 +191,14 @@ class AuthenticationOIDC(AuthenticationService):
 
     def _extract_claims(self, token: str) -> dict[str, Any]:
         # Client ID can be manually set if desired (eg. for tests)
-        if not client_id:
-            client_id = self._get_client_id()
+        if not self._idp_client_id:
+            self._idp_client_id = self._get_client_id()
 
         try:
             claims = jwt.decode(
                 token,
                 algorithms=["RS256"],
-                audience=client_id,
+                audience=self._idp_client_id,
                 options={"verify_aud": True, "verify_signature": False},
             )
         except jwt.exceptions.DecodeError as e:
@@ -207,9 +207,6 @@ class AuthenticationOIDC(AuthenticationService):
             raise AuthenticationException(f"Audience check on JWT token: {e}")
 
         return claims
-
-    def hash(self, to_hash: str) -> str:
-        return self.password_hasher.hash(to_hash)
 
     def is_equal(self, to_hash: str, to_compare: str) -> bool:
         return to_hash == to_compare

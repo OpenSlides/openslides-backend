@@ -38,6 +38,7 @@ from ....shared.util import ONE_ORGANIZATION_ID
 from ...generics.update import UpdateAction
 from ...mixins.send_email_mixin import EmailSettings, EmailUtils
 from ...mixins.magic_link_mixin import IDPMagicLinkMixin
+from ...mixins.qr_code_mixin import QRCodeMixin
 from ...util.default_schema import DefaultSchema
 from ...util.register import register_action
 from ...util.typing import ActionData, ActionResults
@@ -256,7 +257,7 @@ class UserSendInvitationMail(UpdateAction, IDPMagicLinkMixin, QRCodeMixin):
                 }
             )
 
-        magic_link = self.create_magic_link(user.get("idp_id", ""))
+        magic_link = self.create_magic_link(user.get("idp_id", "1"))
 
         # Magic link as QR
         qr_code = self.render_qr_png(magic_link, "png", 8, 2)
