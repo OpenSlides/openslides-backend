@@ -1432,13 +1432,22 @@ class MeetingPollSetting(Model, MeetingPollSettingModelMixin):
         ),
     )
     used_as_assignment_poll_config_in_meeting_id = fields.RelationField(
-        to={"meeting": "assignment_poll_config_id"}, is_view_field=True, constant=True
+        to={"meeting": "assignment_poll_config_id"},
+        on_delete=fields.OnDelete.PROTECT,
+        is_view_field=True,
+        constant=True,
     )
     used_as_motion_poll_config_in_meeting_id = fields.RelationField(
-        to={"meeting": "motion_poll_config_id"}, is_view_field=True, constant=True
+        to={"meeting": "motion_poll_config_id"},
+        on_delete=fields.OnDelete.PROTECT,
+        is_view_field=True,
+        constant=True,
     )
     used_as_topic_poll_config_in_meeting_id = fields.RelationField(
-        to={"meeting": "topic_poll_config_id"}, is_view_field=True, constant=True
+        to={"meeting": "topic_poll_config_id"},
+        on_delete=fields.OnDelete.PROTECT,
+        is_view_field=True,
+        constant=True,
     )
     meeting_id = fields.RelationField(
         to={"meeting": "poll_setting_ids"}, required=True, constant=True
