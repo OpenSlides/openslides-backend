@@ -2398,7 +2398,7 @@ class PollConfigApproval(Model):
 
     id = fields.IntegerField(required=True, constant=True)
     poll_id = fields.RelationField(
-        to={"poll": "config_id"}, is_view_field=True, required=True
+        to={"poll": "config_id"}, is_view_field=True, required=True, constant=True
     )
     allow_abstain = fields.BooleanField(default=True)
     onehundred_percent_base = fields.CharField(
@@ -2429,7 +2429,7 @@ class PollConfigRatingApproval(Model):
 
     id = fields.IntegerField(required=True, constant=True)
     poll_id = fields.RelationField(
-        to={"poll": "config_id"}, is_view_field=True, required=True
+        to={"poll": "config_id"}, is_view_field=True, required=True, constant=True
     )
     max_options_amount = fields.IntegerField(default=0)
     min_options_amount = fields.IntegerField(default=0)
@@ -2463,7 +2463,7 @@ class PollConfigRatingScore(Model):
 
     id = fields.IntegerField(required=True, constant=True)
     poll_id = fields.RelationField(
-        to={"poll": "config_id"}, is_view_field=True, required=True
+        to={"poll": "config_id"}, is_view_field=True, required=True, constant=True
     )
     max_options_amount = fields.IntegerField(default=0)
     min_options_amount = fields.IntegerField(default=0)
@@ -2502,7 +2502,7 @@ class PollConfigSelection(Model):
 
     id = fields.IntegerField(required=True, constant=True)
     poll_id = fields.RelationField(
-        to={"poll": "config_id"}, is_view_field=True, required=True
+        to={"poll": "config_id"}, is_view_field=True, required=True, constant=True
     )
     max_options_amount = fields.IntegerField(default=0)
     min_options_amount = fields.IntegerField(default=0)
@@ -2541,7 +2541,7 @@ class PollConfigStvScottish(Model):
 
     id = fields.IntegerField(required=True, constant=True)
     poll_id = fields.RelationField(
-        to={"poll": "config_id"}, is_view_field=True, required=True
+        to={"poll": "config_id"}, is_view_field=True, required=True, constant=True
     )
     posts = fields.IntegerField(default=1, constraints={"minimum": 1})
 
@@ -2551,7 +2551,9 @@ class PollEntitledUser(Model):
     verbose_name = "poll entitled user"
 
     id = fields.IntegerField(required=True, constant=True)
-    poll_id = fields.RelationField(to={"poll": "entitled_user_ids"}, required=True)
+    poll_id = fields.RelationField(
+        to={"poll": "entitled_user_ids"}, required=True, constant=True
+    )
     meeting_user_id = fields.RelationField(
         to={"meeting_user": "poll_entitled_user_ids"}
     )
@@ -2568,7 +2570,9 @@ class PollOption(Model):
     verbose_name = "poll option"
 
     id = fields.IntegerField(required=True, constant=True)
-    poll_id = fields.RelationField(to={"poll": "option_ids"}, required=True)
+    poll_id = fields.RelationField(
+        to={"poll": "option_ids"}, required=True, constant=True
+    )
     weight = fields.IntegerField()
     text = fields.CharField()
     content_object_id = fields.GenericRelationField(
