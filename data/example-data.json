@@ -2217,12 +2217,14 @@
             "id": 1,
             "poll_id": 3,
             "meeting_user_id": 1,
+            "delegated_meeting_user_id": 1,
             "present": true
         },
         "2": {
             "id": 2,
             "poll_id": 3,
             "meeting_user_id": null,
+            "delegated_meeting_user_id": null,
             "present": false
         }
     },
