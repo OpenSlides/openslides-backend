@@ -186,6 +186,7 @@ class AssignmentCandidate(Model):
 class ChatGroup(Model):
     collection = "chat_group"
     verbose_name = "chat group"
+    unique_together_fields = ["meeting_id, name"]
 
     id = fields.IntegerField(required=True, constant=True)
     name = fields.CharField(required=True)
@@ -351,6 +352,7 @@ class Gender(Model):
 class Group(Model):
     collection = "group"
     verbose_name = "group"
+    unique_together_fields = ["meeting_id, external_id"]
 
     id = fields.IntegerField(required=True, constant=True)
     external_id = fields.CharField()
@@ -627,6 +629,7 @@ class ListOfSpeakers(Model):
 class Mediafile(Model):
     collection = "mediafile"
     verbose_name = "mediafile"
+    unique_together_fields = ["title, parent_id, owner_id"]
 
     id = fields.IntegerField(required=True, constant=True)
     title = fields.CharField(
@@ -1276,6 +1279,7 @@ class Meeting(Model, MeetingModelMixin):
 class MeetingMediafile(Model):
     collection = "meeting_mediafile"
     verbose_name = "meeting mediafile"
+    unique_together_fields = ["mediafile_id, meeting_id"]
 
     id = fields.IntegerField(required=True, constant=True)
     mediafile_id = fields.RelationField(
@@ -1457,6 +1461,7 @@ class MeetingPollSetting(Model, MeetingPollSettingModelMixin):
 class MeetingUser(Model):
     collection = "meeting_user"
     verbose_name = "meeting user"
+    unique_together_fields = ["meeting_id, user_id"]
 
     id = fields.IntegerField(required=True, constant=True)
     comment = fields.HTMLStrictField()
@@ -1561,6 +1566,7 @@ class MeetingUser(Model):
 class Motion(Model):
     collection = "motion"
     verbose_name = "motion"
+    unique_together_fields = ["meeting_id, number"]
 
     id = fields.IntegerField(required=True, constant=True)
     number = fields.CharField()
@@ -1873,6 +1879,7 @@ class MotionChangeRecommendation(Model):
 class MotionComment(Model):
     collection = "motion_comment"
     verbose_name = "motion comment"
+    unique_together_fields = ["motion_id, section_id"]
 
     id = fields.IntegerField(required=True, constant=True)
     comment = fields.HTMLStrictField(required=True)
@@ -1937,6 +1944,7 @@ class MotionCommentSection(Model):
 class MotionEditor(Model):
     collection = "motion_editor"
     verbose_name = "motion editor"
+    unique_together_fields = ["meeting_user_id, motion_id"]
 
     id = fields.IntegerField(required=True, constant=True)
     weight = fields.IntegerField()
@@ -1952,6 +1960,7 @@ class MotionEditor(Model):
 class MotionState(Model):
     collection = "motion_state"
     verbose_name = "motion state"
+    unique_together_fields = ["name, workflow_id"]
 
     id = fields.IntegerField(required=True, constant=True)
     name = fields.CharField(required=True)
@@ -2038,6 +2047,7 @@ class MotionState(Model):
 class MotionSubmitter(Model):
     collection = "motion_submitter"
     verbose_name = "motion submitter"
+    unique_together_fields = ["meeting_user_id, motion_id"]
 
     id = fields.IntegerField(required=True, constant=True)
     weight = fields.IntegerField()
@@ -2053,6 +2063,7 @@ class MotionSubmitter(Model):
 class MotionSupporter(Model):
     collection = "motion_supporter"
     verbose_name = "motion supporter"
+    unique_together_fields = ["meeting_user_id, motion_id"]
 
     id = fields.IntegerField(required=True, constant=True)
     meeting_user_id = fields.RelationField(to={"meeting_user": "motion_supporter_ids"})
@@ -2101,6 +2112,7 @@ class MotionWorkflow(Model):
 class MotionWorkingGroupSpeaker(Model):
     collection = "motion_working_group_speaker"
     verbose_name = "motion working group speaker"
+    unique_together_fields = ["meeting_user_id, motion_id"]
 
     id = fields.IntegerField(required=True, constant=True)
     weight = fields.IntegerField()
@@ -2230,6 +2242,7 @@ class OrganizationTag(Model):
 class PersonalNote(Model):
     collection = "personal_note"
     verbose_name = "personal note"
+    unique_together_fields = ["meeting_user_id, content_object_id"]
 
     id = fields.IntegerField(required=True, constant=True)
     note = fields.HTMLStrictField()
@@ -2385,6 +2398,7 @@ class PollBallot(Model):
 class PollBallotUser(Model):
     collection = "poll_ballot_user"
     verbose_name = "poll ballot user"
+    unique_together_fields = ["poll_id, represented_meeting_user_id"]
 
     id = fields.IntegerField(required=True, constant=True)
     poll_id = fields.RelationField(
@@ -2558,6 +2572,7 @@ class PollConfigStvScottish(Model):
 class PollEntitledUser(Model):
     collection = "poll_entitled_user"
     verbose_name = "poll entitled user"
+    unique_together_fields = ["poll_id, meeting_user_id"]
 
     id = fields.IntegerField(required=True, constant=True)
     poll_id = fields.RelationField(
@@ -2733,6 +2748,7 @@ class Projector(Model):
 class ProjectorCountdown(Model):
     collection = "projector_countdown"
     verbose_name = "projector countdown"
+    unique_together_fields = ["meeting_id, title"]
 
     id = fields.IntegerField(required=True, constant=True)
     title = fields.CharField(required=True)
@@ -2815,6 +2831,7 @@ class Speaker(Model):
 class StructureLevel(Model):
     collection = "structure_level"
     verbose_name = "structure level"
+    unique_together_fields = ["meeting_id, name"]
 
     id = fields.IntegerField(required=True, constant=True)
     name = fields.CharField(required=True)
@@ -2842,6 +2859,7 @@ class StructureLevel(Model):
 class StructureLevelListOfSpeakers(Model):
     collection = "structure_level_list_of_speakers"
     verbose_name = "structure level list of speakers"
+    unique_together_fields = ["meeting_id, structure_level_id, list_of_speakers_id"]
 
     id = fields.IntegerField(required=True, constant=True)
     structure_level_id = fields.RelationField(

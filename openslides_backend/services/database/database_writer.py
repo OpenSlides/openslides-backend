@@ -91,7 +91,9 @@ class DatabaseWriter(SqlQueryHelper):
             for write_request in self.write_requests:
                 with make_span(self.env, "write with database context"):
 
-                    results = self.write_events(write_request.events)
+                    results = self.write_events(
+                        write_request.events, write_request.defer_constraints
+                    )
                     for fqid, model in results.items():
                         modified_models[fqid].update(model)
 
@@ -101,8 +103,7 @@ class DatabaseWriter(SqlQueryHelper):
         return type(event).__name__.replace("Request", "").replace("Event", "").upper()
 
     def write_events(
-        self,
-        events: list[Event],
+        self, events: list[Event], defer_constraints: list[str] | None
     ) -> dict[FullQualifiedId, dict[str, Any]]:
         if not events:
             raise BadCodingException("Events are needed.")
@@ -134,7 +135,9 @@ class DatabaseWriter(SqlQueryHelper):
                     models_created_or_updated[fqid] = data
                 case EventType.Update:
                     assert id_
-                    fqid, data = self.update_model(event, collection, id_)
+                    fqid, data = self.update_model(
+                        event, collection, id_, defer_constraints
+                    )
                     models_created_or_updated[fqid].update(data)
                 case EventType.Delete:
                     assert id_
@@ -190,7 +193,11 @@ class DatabaseWriter(SqlQueryHelper):
         )
 
     def update_model(
-        self, event: Event, collection: Collection, id_: Id
+        self,
+        event: Event,
+        collection: Collection,
+        id_: Id,
+        defer_constraints: list[str] | None = None,
     ) -> tuple[FullQualifiedId, dict[str, Any]]:
         table = sql.Identifier(f"{collection}_t")
         statement = sql.SQL("""
@@ -275,7 +282,12 @@ class DatabaseWriter(SqlQueryHelper):
             collection,
             id_,
         ), self.execute_sql(
-            statement, arguments, collection, id_, return_fields=event_return_fields
+            statement,
+            arguments,
+            collection,
+            id_,
+            return_fields=event_return_fields,
+            defer_constraints=defer_constraints,
         )
 
     def is_primary_nm_relation(self, field: Field) -> bool:
@@ -475,6 +487,7 @@ class DatabaseWriter(SqlQueryHelper):
         collection: Collection,
         target_id: Id | None,
         return_fields: list[str] | None = ["id"],
+        defer_constraints: list[str] | None = None,
     ) -> dict[str, Any]:
         """
         Used for write events; except for those parts writing on intermediate tables.
@@ -488,6 +501,9 @@ class DatabaseWriter(SqlQueryHelper):
         error_fqid = fqid_from_collection_and_id(collection, target_id or 0)
         try:
             with self.connection.cursor() as curs:
+                if defer_constraints:
+                    for constraint in defer_constraints:
+                        curs.execute(f"SET CONSTRAINTS {constraint} DEFERRED;")
                 curs.execute(statement, arguments)
                 if return_fields:
                     result = curs.fetchone()
