@@ -174,9 +174,8 @@ class IDPMixin(Action):
             email = user.get("email") or f"{username}@openslides.local"
             givenname = user.get("first_name") or username
             familyname = user.get("last_name") or username
-            password = user.get("default_password")
-            if not password:
-                password = ""
+            password = user.get("default_password") or ""
+
             item = {
                 "method": "POST",
                 "path": "/Users",
