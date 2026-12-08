@@ -1534,7 +1534,7 @@ class Migration(DiffMixin, BaseMigration):
         poll_ids: list[int],
         ballot_user_ids: list[int],
     ) -> None:
-        anoanonymized_ballots_filter: Filter = FilterOperator("poll_id", "in", poll_ids)
+        anonymized_ballots_filter: Filter = FilterOperator("poll_id", "in", poll_ids)
         if ballot_user_ids:
             public_ballot_ids = [
                 ballot["poll_ballot_user_id"]
@@ -1565,8 +1565,8 @@ class Migration(DiffMixin, BaseMigration):
                     return_fields=["poll_ballot_user_id"],
                 )
             ]
-            anoanonymized_ballots_filter = And(
-                anoanonymized_ballots_filter,
+            anonymized_ballots_filter = And(
+                anonymized_ballots_filter,
                 Not(FilterOperator("id", "in", public_ballot_ids)),
             )
 
@@ -1578,7 +1578,7 @@ class Migration(DiffMixin, BaseMigration):
                         source_table=Join(
                             source_table,
                             [],
-                            anoanonymized_ballots_filter,
+                            anonymized_ballots_filter,
                         ),
                         value_definition=[
                             ColumnDataSource("weight", "weight"),

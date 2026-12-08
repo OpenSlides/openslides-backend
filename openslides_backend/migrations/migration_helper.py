@@ -456,11 +456,9 @@ class MigrationHelper:
                 sql.Identifier("id"),
                 *[sql.Identifier(field_name) for field_name in fields_data[0]],
                 *[
-                    sql.SQL("{} AS {}").format(
-                        sql.SQL("{}::{}").format(
-                            sql.Identifier(field_name), sql.SQL(simple_type)
-                        ),
-                        sql.Identifier(field_name),
+                    sql.SQL("{field_name}::{simple_type} AS {field_name}").format(
+                        field_name=sql.Identifier(field_name),
+                        simple_type=sql.SQL(simple_type),
                     )
                     for field_name, simple_type in fields_data[1].items()
                 ],

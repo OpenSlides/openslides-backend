@@ -251,8 +251,7 @@ class _CopyFromTables:
         errors = []
         if not self.copy_data:
             errors.append("'copy_data' can not be empty.")
-        if extra_errors := self._extra_checks():
-            errors.extend(extra_errors)
+        errors.extend(self._extra_checks())
         if errors:
             raise BadCodingException("\n".join(errors))
 

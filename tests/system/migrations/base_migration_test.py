@@ -467,13 +467,13 @@ class BaseMigrationTestCase(TestCase):
                     table_name = HelperGetNames.get_table_name(collection)
                     if len(data) == 1:
                         set_part = sql.SQL("{column} = {placeholder}").format(
-                            column=sql.Identifier(list(data.keys())[0]),
+                            column=sql.Identifier(list(data)[0]),
                             placeholder=sql.Placeholder(),
                         )
                     else:
                         set_part = sql.SQL("({columns}) = ({placeholders})").format(
                             columns=sql.SQL(", ").join(
-                                sql.Identifier(column) for column in data.keys()
+                                sql.Identifier(column) for column in data
                             ),
                             placeholders=sql.SQL(", ").join(
                                 sql.Placeholder() for _ in data
@@ -570,7 +570,7 @@ class BaseMigrationTestCase(TestCase):
                             view=sql.Identifier(collection),
                             ids=sql.Placeholder(),
                         ),
-                        [list(expected_models.keys())],
+                        [list(expected_models)],
                     )
 
                     rows = {row["id"]: row for row in curs.fetchall()}

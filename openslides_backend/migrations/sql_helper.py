@@ -139,7 +139,7 @@ class MigrationSqlHelper(BaseSqlQueryHelper):
                     arguments.append(value)
             return sql.SQL(", ").join(sql_parts)
 
-        columns = list(new_values.keys())
+        columns = list(new_values)
         values = list(new_values.values())
         arguments.extend(cast(SqlArguments, values))
 
