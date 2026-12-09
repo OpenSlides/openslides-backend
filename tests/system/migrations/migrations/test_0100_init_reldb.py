@@ -5,12 +5,9 @@ from datetime import datetime
 from io import StringIO
 from threading import Lock
 from typing import Any
-from unittest.mock import Mock, patch
+from unittest.mock import Mock, call, patch
 from zoneinfo import ZoneInfo
 
-import pytest
-
-from openslides_backend.http.application import OpenSlidesBackendWSGIApplication
 from openslides_backend.http.views import ActionView
 from openslides_backend.migrations.migration_handler import MigrationHandler
 from openslides_backend.migrations.migration_helper import (
@@ -18,7 +15,6 @@ from openslides_backend.migrations.migration_helper import (
     MigrationHelper,
     MigrationState,
 )
-from openslides_backend.migrations.migration_manager import MigrationManager
 from openslides_backend.migrations.migrations.mig_0100_init_reldb.migration import (
     Migration,
     Sql_helper,
@@ -32,10 +28,9 @@ from openslides_backend.services.postgresql.utils import get_notify_names
 from openslides_backend.shared.env import DEV_PASSWORD
 from tests.system.action.util import get_internal_auth_header
 from tests.system.migrations.base_migration_test import BaseMigrationTestCase
-from tests.system.util import create_action_test_application, get_route_path
+from tests.system.migrations.conftest import OLD_TABLES
+from tests.system.util import get_route_path
 from tests.util import AuthData, Client, Response
-
-from .conftest import OLD_TABLES
 
 # VARIABLE DECLARATION
 EXAMPLE_DATA_PATH = os.path.realpath(
@@ -46,7 +41,6 @@ EXAMPLE_DATA_PATH = os.path.realpath(
 MIGRATIONS_URL = get_route_path(ActionView.migrations_route)
 
 
-@pytest.mark.skip(reason="Waiting for the migration framework.")
 class TestMigration100(BaseMigrationTestCase):
     """
     Commentary:
@@ -61,12 +55,10 @@ class TestMigration100(BaseMigrationTestCase):
     """
 
     migration_number = 100
-    app: OpenSlidesBackendWSGIApplication
     auth: AuthenticationService
     # Save auth data as class variable
     auth_data: AuthData | None = None
     DATA: dict[str, Any] = {}
-    MAX_WAIT = 15
     EXPECTED_INTRODUCTION = """This is migration 100, part of the OpenSlides 4.3.0 release.
 This migration will fundamentally restructure all data.
 For more information, see
@@ -92,25 +84,14 @@ For more information, see
                     f: v for f, v in model.items() if not f.startswith("meta_")
                 }
 
-    @classmethod
-    def tearDownClass(cls) -> None:
-        # 8) Final Cleanup
-        for key in ["MIG0100_I_READ_DOCS", "MIG0100_TIMEZONE"]:
-            if os.getenv(key):
-                del os.environ[key]
-        super().tearDownClass()
-
     def tearDown(self) -> None:
         super().tearDown()
         Sql_helper.offset = 0
 
     def setUp(self) -> None:
-        # 1.1) Create services and login.
-        self.app = create_action_test_application()
-        self.client = Client(self.app)
-
-        # 1.2) Setup data and other class variables
+        # 1.1) Create services, login, setup data and other class variables
         super().setUp()
+        self.client = Client(self.app)
         self.setup_data()
 
     def request(
@@ -292,36 +273,77 @@ For more information, see
                         "migration_state": state,
                     } == row
 
-    def test_migration_fail_prerequisites(self) -> None:
+    def test_pre_check_route(self) -> None:
+        result = self.run_pre_checks(self.create_migration_manager_with_logger())
+        assert result == {
+            "status": MigrationState.MIGRATION_REQUIRED,
+            "output": (
+                f"{self.EXPECTED_INTRODUCTION}"
+                "For setting organization and meeting time zones using 'Europe/Berlin'.\n"
+                "Pre check for migration 0100_init_reldb finished successfully.\n"
+            ),
+        }
+        self.assertEqual(self.get_migration_state(), MigrationState.MIGRATION_REQUIRED)
+        self.logger.info.assert_called_with(
+            "Pre check for migration 0100_init_reldb finished successfully."
+        )
+        assert not any(
+            ["failed" in str(mock_call) for mock_call in self.logger.mock_calls]
+        )
+
         del os.environ["MIG0100_TIMEZONE"]
         del os.environ["MIG0100_I_READ_DOCS"]
-        response = self.request("migrate")
-        self.wait_for_migration_thread(self.MAX_WAIT)
         expected_error_message = "Required env vars not set - aborting.\nMissing: MIG0100_I_READ_DOCS, MIG0100_TIMEZONE"
-        response = self.request("stats")
-        assert response.json["stats"] == {
-            "status": MigrationState.MIGRATION_FAILED,
-            "exception": f"openslides_backend.migrations.exceptions.MigrationException: Pre check for migration 0100_init_reldb failed.\n{expected_error_message}",
-            "output": f"{self.EXPECTED_INTRODUCTION}{expected_error_message}\n",
-            "current_migration_index": 83,
-            "target_migration_index": 100,
-        }
-        self.assert_indices_state(MigrationState.MIGRATION_FAILED)
+
+        try:
+            result = self.run_pre_checks(self.create_migration_manager_with_logger())
+            assert result == {
+                "status": MigrationState.MIGRATION_REQUIRED,
+                "output": f"{self.EXPECTED_INTRODUCTION}{expected_error_message}\n",
+            }
+            self.assertEqual(
+                self.get_migration_state(), MigrationState.MIGRATION_REQUIRED
+            )
+            self.logger.info.assert_called_with(
+                f"Pre check for migration 0100_init_reldb failed.\n{expected_error_message}"
+            )
+            self.assertNotIn(
+                call("Pre check for migration 0100_init_reldb finished successfully."),
+                self.logger.mock_calls,
+            )
+
+            self.cleanup_helper_class()
+            response = self.request("migrate")
+            self.wait_for_migration_thread(self.MAX_WAIT)
+            response = self.request("stats")
+            assert response.json["stats"] == {
+                "status": MigrationState.MIGRATION_FAILED,
+                "exception": f"openslides_backend.migrations.exceptions.MigrationException: Pre check for migration 0100_init_reldb failed.\n{expected_error_message}",
+                "output": f"{self.EXPECTED_INTRODUCTION}{expected_error_message}\n",
+                "current_migration_index": 83,
+                "target_migration_index": 100,
+            }
+            self.assert_indices_state(MigrationState.MIGRATION_FAILED)
+        finally:
+            self.prepare_mig_100_environment()
 
     def test_migration_fail_time_zone(self) -> None:
         os.environ["MIG0100_TIMEZONE"] = "JST/Kame Hausu"
-        response = self.request("migrate")
-        self.wait_for_migration_thread(self.MAX_WAIT)
-        expected_error_message = "JST/Kame Hausu is no accepted value for MIG0100_TIMEZONE. Please refer to the documentation on how to obtain a full list of all options available."
-        response = self.request("stats")
-        assert response.json["stats"] == {
-            "status": MigrationState.MIGRATION_FAILED,
-            "exception": f"openslides_backend.migrations.exceptions.MigrationException: Pre check for migration 0100_init_reldb failed.\n{expected_error_message}",
-            "output": f"{self.EXPECTED_INTRODUCTION}{expected_error_message}\n",
-            "current_migration_index": 83,
-            "target_migration_index": 100,
-        }
-        self.assert_indices_state(MigrationState.MIGRATION_FAILED)
+        try:
+            response = self.request("migrate")
+            self.wait_for_migration_thread(self.MAX_WAIT)
+            expected_error_message = "JST/Kame Hausu is no accepted value for MIG0100_TIMEZONE. Please refer to the documentation on how to obtain a full list of all options available."
+            response = self.request("stats")
+            assert response.json["stats"] == {
+                "status": MigrationState.MIGRATION_FAILED,
+                "exception": f"openslides_backend.migrations.exceptions.MigrationException: Pre check for migration 0100_init_reldb failed.\n{expected_error_message}",
+                "output": f"{self.EXPECTED_INTRODUCTION}{expected_error_message}\n",
+                "current_migration_index": 83,
+                "target_migration_index": 100,
+            }
+            self.assert_indices_state(MigrationState.MIGRATION_FAILED)
+        finally:
+            self.prepare_mig_100_environment()
 
     def test_migration_handler(self) -> None:
         # Prepare what manager would.
@@ -343,7 +365,6 @@ For more information, see
 
     @patch("openslides_backend.migrations.migration_helper.MigrationHelper.write_line")
     def test_migration_manager(self, method_mock: Mock) -> None:
-
         wait_lock = Lock()
         wait_lock.acquire()
         indicator_lock = Lock()
@@ -351,7 +372,7 @@ For more information, see
         method_mock.side_effect = self.wait_for_lock(wait_lock, indicator_lock)
 
         # 5) Call data_manipulation of module
-        manager = MigrationManager(Mock(), Mock(), self.app.logging)
+        manager = self.create_migration_manager()
         result = manager.handle_request({"cmd": "migrate", "verbose": True})
         self.assertEqual(result["status"], MigrationState.MIGRATION_RUNNING)
         self.assertIn(
@@ -410,7 +431,7 @@ For more information, see
                     "   VALUES (1, 'a curious theme', '#affe42', '#777fee', '#ac23dc');"
                 )
         wait_lock.release()
-        self.wait_for_migration_thread(15)
+        self.wait_for_migration_thread(self.MAX_WAIT)
 
         assert self.request("stats").json["stats"] == {
             "current_migration_index": 83,

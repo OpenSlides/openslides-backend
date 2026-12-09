@@ -1,8 +1,6 @@
-from openslides_backend.migrations.migration_helper import MigrationState
 from openslides_backend.services.postgresql.db_connection_handling import (
     get_new_os_conn,
 )
-from openslides_backend.shared.exceptions import BadCodingException
 from openslides_backend.shared.patterns import FullQualifiedId
 from openslides_backend.shared.typing import PartialModel
 from tests.system.migrations.base_migration_test import BaseMigrationTestCase
@@ -68,16 +66,8 @@ class TestMigration102(BaseMigrationTestCase):
 
         self.set_up_organization()
         self.create_entries(get_meeting_data())
-        manager = self.create_migration_manager()
 
-        intermediate_result = self.make_migration_request(manager)
-        if intermediate_result["status"] == MigrationState.MIGRATION_FAILED:
-            raise BadCodingException(
-                f"Migration failed with message: {intermediate_result['exception']}."
-            )
-        self.wait_for_migration_thread(self.MAX_WAIT)
-
-        self.assert_migration_finalized()
+        self.make_migration_request(self.create_migration_manager())
 
         self.create_entries(get_meeting_data(4))
         with get_new_os_conn() as conn:
