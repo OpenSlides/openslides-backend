@@ -37,6 +37,7 @@ class TestCommitteeImport(TestCommitteeJsonUploadForImport):
             {
                 "name": "test",
                 "description": "desc",
+                "identity_key": "TRANCE",
                 "forward_to_committee_ids": [1],
                 "organization_tag_ids": [1],
                 "manager_ids": [1],

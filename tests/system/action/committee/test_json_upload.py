@@ -1143,6 +1143,7 @@ class TestCommitteeJsonUploadForImport(BaseCommitteeJsonUploadTest):
                     {
                         "name": "test",
                         "description": "desc",
+                        "identity_key": "TRANCE",
                         "forward_to_committees": ["forward"],
                         "organization_tags": ["tag"],
                         "managers": ["admin"],
@@ -1162,6 +1163,7 @@ class TestCommitteeJsonUploadForImport(BaseCommitteeJsonUploadTest):
             "data": {
                 "name": {"info": ImportState.NEW, "value": "test"},
                 "description": "desc",
+                "identity_key": "TRANCE",
                 "forward_to_committees": [
                     {"value": "forward", "info": ImportState.DONE, "id": 1}
                 ],

@@ -35,6 +35,7 @@ class CommitteeJsonUpload(
                     "type": "object",
                     "properties": {
                         **model.get_properties("name", "description"),
+                        **model.get_properties("name", "identity_key"),
                         "forward_to_committees": str_list_schema,
                         "organization_tags": str_list_schema,
                         "managers": str_list_schema,
@@ -61,6 +62,7 @@ class CommitteeJsonUpload(
     headers = [
         {"property": "name", "type": "string", "is_object": True},
         {"property": "description", "type": "string"},
+        {"property": "identity_key", "type": "string"},
         {
             "property": "forward_to_committees",
             "type": "string",
