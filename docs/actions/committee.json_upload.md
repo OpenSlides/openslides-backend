@@ -10,6 +10,7 @@ The types noted below are the internal types after conversion in the backend. Se
         name: string;
       // optional:
         description: string,
+        identity_key: string,
         forward_to_committees: string[],
         organization_tags: string[],
         managers: string[],
@@ -77,7 +78,7 @@ See [common description](preface_special_imports.md#general-format-of-the-result
 ## Action
 
 The data will create or update committees. The committees will be identified by their exact name.
-The fields `description`, `forward_to_committees`,`managers`, `parent` and `organization_tags` belong to the committee and will be updated in an existing committee. This way forwardings, managers and organization tags can be added or removed.
+The fields `description`, `identity_key`, `forward_to_committees`,`managers`, `parent` and `organization_tags` belong to the committee and will be updated in an existing committee. This way forwardings, managers and organization tags can be added or removed.
 
 Giving a `meeting_name` will always create a new meeting in the committee with the given name. If a `meeting_template` is given, this will be cloned, otherwise a fresh meeting will be created.
 
