@@ -158,19 +158,23 @@ def get_users_data(user_ids: list[int]) -> dict[FullQualifiedId, PartialModel]:
     return {f"user/{user_id}": {"username": f"user-{user_id}"} for user_id in user_ids}
 
 
-def get_users_for_meeting(
+def get_users_data_for_meeting(
     user_ids: list[int],
     group_ids: list[int],
     meeting_id: int = 1,
 ) -> tuple[dict[FullQualifiedId, PartialModel], dict[str, list[PartialModel]]]:
-    return (
-        {
+    data = {
+        **get_users_data(user_ids),
+        **{
             f"meeting_user/{meeting_id * 100 + user_id}": {
                 "user_id": user_id,
                 "meeting_id": meeting_id,
             }
             for user_id in user_ids
         },
+    }
+    return (
+        data,
         {
             "nm_group_meeting_user_ids_meeting_user_t": [
                 {
@@ -190,6 +194,27 @@ class TestMigration104(BaseMigrationTestCase):
     def setUp(self) -> None:
         super().setUp()
         self.set_up_organization()
+
+    def _create_users(self, user_ids: list[int]) -> None:
+        self.create_entries(get_users_data(user_ids))
+
+    def _create_meeting_with_users(
+        self,
+        user_ids: list[int],
+        group_ids: list[int],
+        extra_data: dict[FullQualifiedId, PartialModel] = {},
+        meeting_id: int = 1,
+    ):
+        mu_data, mu_intermediate_table_data = get_users_data_for_meeting(
+            [1, 2, 3, 4], [1]
+        )
+        result = {**get_meeting_data(), **mu_data}
+        for fqid, data in extra_data.items():
+            if fqid in result:
+                result[fqid].update(data)
+            else:
+                result[fqid] = data
+        self.create_entries(result, mu_intermediate_table_data)
 
     @staticmethod
     def _get_poll_data(
@@ -217,18 +242,6 @@ class TestMigration104(BaseMigrationTestCase):
                 **extra_data,
             }
         }
-
-    def _create_users(self, user_ids: list[int]) -> None:
-        self.create_entries(get_users_data(user_ids))
-
-    def _create_users_for_meeting(
-        self,
-        user_ids: list[int],
-        group_ids: list[int],
-        meeting_id: int = 1,
-    ) -> None:
-        self._create_users(user_ids)
-        self.create_entries(*get_users_for_meeting(user_ids, group_ids, meeting_id))
 
     @staticmethod
     def _get_option_data(
@@ -291,8 +304,10 @@ class TestMigration104(BaseMigrationTestCase):
             - meeting_poll_setting
             - renamed fields of meeting and projector
         """
-        meeting_data: dict[FullQualifiedId, PartialModel] = get_meeting_data(
-            1,
+        self._create_users([21, 22, 23])
+        self._create_meeting_with_users(
+            [1, 2, 3, 4],
+            [1],
             {
                 "meeting/1": {
                     "motion_poll_projection_name_order_first": "first_name",
@@ -325,18 +340,11 @@ class TestMigration104(BaseMigrationTestCase):
                     "used_as_topic_poll_default_id": 1,
                 },
                 "group/4": {"meeting_id": 1, "name": "group4", "permissions": []},
+                "meeting_user/102": {"vote_delegated_to_id": 101},
+                "meeting_user/104": {"vote_delegated_to_id": 101},
             },
         )
 
-        self.create_entries(meeting_data)
-        self._create_users_for_meeting([1, 2, 3, 4], [1])
-        self._create_users([21, 22, 23])
-        self.update_entries(
-            {
-                "meeting_user/102": {"vote_delegated_to_id": 101},
-                "meeting_user/104": {"vote_delegated_to_id": 101},
-            }
-        )
         polls_data = {
             # Motion
             **get_motion_data(1),
@@ -1344,8 +1352,7 @@ class TestMigration104(BaseMigrationTestCase):
             3. state: created -> no poll/result
         """
 
-        self.create_entries(get_meeting_data())
-        self._create_users_for_meeting([1], [1])
+        self._create_meeting_with_users([1], [1])
 
         test_data: dict[FullQualifiedId, PartialModel] = {}
         extra_data_dicts: tuple[dict[str, Any], ...] = (
@@ -1645,10 +1652,7 @@ class TestMigration104(BaseMigrationTestCase):
         )
 
     def base_test_check_db_prerequisites(self, is_analog_poll: bool) -> None:
-        meeting_data: dict[FullQualifiedId, PartialModel] = get_meeting_data()
-
-        self.create_entries(meeting_data)
-        self._create_users_for_meeting([1, 2, 3], [1])
+        self._create_meeting_with_users([1, 2, 3], [1])
         self._create_users([21, 22, 23])
 
         type_: Literal["analog", "named", "pseudoanonymous", "cryptographic"] = (
