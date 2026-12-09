@@ -301,16 +301,19 @@ class IdmSaveUser(
             OrganizationManagementLevel.CAN_MANAGE_ORGANIZATION,
             OrganizationManagementLevel.CAN_MANAGE_USERS,
         ]
-        orga_level = OrganizationManagementLevel(
-            instance.get(self.organization.get("idm_organization_management_key", ""))
+        orga_level_string = instance.get(
+            self.organization.get("idm_organization_management_key", "")
         )
+        orga_level = OrganizationManagementLevel(orga_level_string)
         if orga_level in allowed_orga_management:
             if not self.user or orga_level > OrganizationManagementLevel(
                 self.user.get("organization_management_level")
             ):
                 base_instance["organization_management_level"] = orga_level
         else:
-            self.log_debug("Malformed organization management level %s.", orga_level)
+            self.log_debug(
+                "Not allowed organization management level %s.", orga_level_string
+            )
 
         committee_management_key = self.organization.get(
             "idm_committee_management_key", ""
@@ -391,7 +394,9 @@ class IdmSaveUser(
                         condition,
                     )
                     break
-                if not any(regex.fullmatch(str(entry)) for entry in idp_value):
+                if self.env.OPENSLIDES_LOGLEVEL in ("NOTSET", "DEBUG") and not any(
+                    regex.fullmatch(str(entry)) for entry in idp_value
+                ):
                     self.log_debug(
                         "mapper/%ss successful, however, IdP value %s did not satisfy the condition when full matching. %s",
                         mapper_id,
@@ -401,7 +406,7 @@ class IdmSaveUser(
             else:
                 mappers.append(idm_mapper)
                 group_ext_ids.update(idm_mapper["group_external_ids"])
-        mappers = sorted(mappers, key=lambda x: x.get("weight") or 10000)
+        mappers = sorted(mappers, key=lambda x: (x.get("weight") or 10000, x["id"]))
         return mappers, group_ext_ids
 
     def match_meetings(
@@ -722,7 +727,7 @@ class IdmSaveUser(
         # Meeting user provisioning
         if idm_mappers := self.datastore.get_all(
             "idm_mapper",
-            ["condition_ids", "group_external_ids", "mapping_ids", "weight"],
+            ["id", "condition_ids", "group_external_ids", "mapping_ids", "weight"],
             lock_result=False,
         ):
             matched_committees = self.match_committees(instance)

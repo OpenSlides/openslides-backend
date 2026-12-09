@@ -141,6 +141,9 @@ class UserCommonSamlAccount(UserBaseSamlAccount):
         self.assert_any_debug_call(
             "Discarding %s/%s for general account information.", "email", "email"
         )
+        self.assert_any_debug_call(
+            "Not allowed organization management level %s.", None
+        )
 
 
 class UserCreateSamlAccount(UserBaseSamlAccount):
