@@ -670,7 +670,7 @@ class UserAddToGroup(UserBaseSamlAccount):
     def test_no_matched_committee(self) -> None:
         self.base_no_matched_committee(use_super_admin=False)
         self.assert_any_debug_call(
-            "No committee matched with identity value %s for user/%s", "1337", 2
+            "No committee matched with identity value in %s for user/%s", ["1337"], 2
         )
 
     def test_no_matched_committee_superadmin(self) -> None:
@@ -1497,6 +1497,7 @@ class UserAddToGroup(UserBaseSamlAccount):
     def test_update_user_add_group_to_existing_groups(self) -> None:
         """
         Shows:
+            * Matches committees from later element in list.
             * group added
             * vote_weight is accepted despite override_default = False and because of missing default vote weight.
             * silent fail if vote weight not decimal eg. string
@@ -1518,7 +1519,7 @@ class UserAddToGroup(UserBaseSamlAccount):
                 "kv_member_number": "KV_Könighols",
                 "kv_group_attribute": "Delegates",
                 "kv_structure": "structure2",
-                "idpskeyforcommitteemembership": "42231337",
+                "idpskeyforcommitteemembership": ["rrr", "42231337"],
                 "vw": "Iwillfailsilently",
                 "presence": "hontou",
             },
@@ -1562,6 +1563,7 @@ class UserAddToGroup(UserBaseSamlAccount):
         """
         Shows:
             * vote weight accepts no floats
+            * Matches both committees from string list.
         """
         del self.mappers[1]
         for id_ in range(1, 10, 2):
@@ -1569,6 +1571,7 @@ class UserAddToGroup(UserBaseSamlAccount):
         del self.conditions[1]
         del self.conditions[2]
         self.setup_idm_models()
+        self.set_models({"committee/63": {"identity_key": "1337"}})
         response = self.request(
             "user.idm_save_user",
             {
@@ -1583,7 +1586,7 @@ class UserAddToGroup(UserBaseSamlAccount):
                 "idp_commentary": "normal data used",
                 "vw": 42,
                 "kv_vw": 13.0,
-                "idpskeyforcommitteemembership": "42231337",
+                "idpskeyforcommitteemembership": "4223, 1337",
             },
         )
         self.assert_status_code(response, 200)

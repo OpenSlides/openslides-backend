@@ -81,6 +81,12 @@ class IdmSaveUser(
         self.user: PartialModel = {}
         self.saml_user_id = 0
 
+    def split_string_list(self, to_split: list | str) -> list:
+        if isinstance(to_split, str):
+            return [v.strip() for v in to_split.split(",")]
+        else:
+            return to_split
+
     def log_debug(self, *args: Any) -> None:
         # mypy would raise a call-arg error without this method.
         self.logger.debug(*args)
@@ -310,10 +316,9 @@ class IdmSaveUser(
             "idm_committee_management_key", ""
         )
         if committee_management_list := instance.get(committee_management_key):
-            if isinstance(committee_management_list, str):
-                committee_management_list = [
-                    v.strip() for v in committee_management_list.split(",")
-                ]
+            committee_management_list = self.split_string_list(
+                committee_management_list
+            )
             to_manage_committees = self.datastore.filter(
                 "committee",
                 FilterOperator("identity_key", "in", committee_management_list),
@@ -345,15 +350,17 @@ class IdmSaveUser(
             raise ActionException(
                 f"Data for identity management key {identity_attribute} not sent by IDP."
             )
-        query = SQL(
-            "id, meeting_ids FROM committee WHERE %s ILIKE identity_key || '%%'"
-        )
+        identity_value = self.split_string_list(identity_value)
+        query = SQL("""id, meeting_ids FROM committee WHERE EXISTS (
+                SELECT 1 FROM unnest(%s::text[]) AS v(val)
+                WHERE v.val ILIKE identity_key || '%%'
+            )""")
         matched_committees = self.datastore.execute_custom_select(
-            query, arguments=[identity_value]
+            query, lock_result=False, arguments=(identity_value,)
         )
         if not matched_committees:
             self.log_debug(
-                "No committee matched with identity value %s for user/%s",
+                "No committee matched with identity value in %s for user/%s",
                 identity_value,
                 self.saml_user_id,
             )
@@ -529,12 +536,9 @@ class IdmSaveUser(
                     # Will be converted to ids later.
                     if not mu_instance.get("structure_levels"):
                         mu_instance["structure_levels"] = set()
-                    if isinstance(value, list):
-                        mu_instance["structure_levels"].update(value)
-                    elif isinstance(value, str):
-                        mu_instance["structure_levels"].update(
-                            v.strip() for v in value.split(",")
-                        )
+                    mu_instance["structure_levels"].update(
+                        self.split_string_list(value)
+                    )
                 case "number":
                     # No default settable
                     mu_instance[os_field] = idm_value
