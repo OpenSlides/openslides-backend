@@ -329,7 +329,9 @@ class IdmSaveUser(
                 lock_result=False,
             )
             if not base_instance.get("committee_management_ids"):
-                base_instance["committee_management_ids"] = []
+                base_instance["committee_management_ids"] = list(
+                    self.user.get("committee_management_ids") or []
+                )
             base_instance["committee_management_ids"] += sorted(
                 set(to_manage_committees)
                 - set(base_instance["committee_management_ids"])
@@ -338,7 +340,7 @@ class IdmSaveUser(
             self.log_debug(
                 "No entry in committee_management_list %s for user/%s.",
                 committee_management_list,
-                base_instance["id"],
+                self.saml_user_id,  # 0 if user doesn't exist yet.
             )
 
     def match_committees(self, instance: dict[str, Any]) -> list[PartialModel]:
@@ -560,7 +562,9 @@ class IdmSaveUser(
                         mu_instance[os_field] = value
                     else:
                         self.log_debug(
-                            f"mapping/{idm_mapping['id']}: override_default not allowed for user with set default_vote_weight."
+                            "mapping/%s: override_default not allowed for user/%s with set default_vote_weight.",
+                            idm_mapping["id"],
+                            self.saml_user_id,
                         )
                 case "present":
                     value = (
@@ -721,8 +725,8 @@ class IdmSaveUser(
 
     def base_update_instance(self, instance: dict[str, Any]) -> PartialModel:
         base_instance = self.transform_to_base_instance(instance)
-        self.provision_base_user(base_instance)
         self.set_committee_orga_level_permissions(base_instance, instance)
+        self.provision_base_user(base_instance)
 
         # Meeting user provisioning
         if idm_mappers := self.datastore.get_all(

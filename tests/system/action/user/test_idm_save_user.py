@@ -671,6 +671,7 @@ class UserAddToGroup(UserBaseSamlAccount):
         )
 
     def test_no_matched_committee(self) -> None:
+        self.set_models({"user/2": {"username": "2", "saml_id": "111"}})
         self.base_no_matched_committee(use_super_admin=False)
         self.assert_any_debug_call(
             "No committee matched with identity value in %s for user/%s", ["1337"], 2
@@ -680,13 +681,18 @@ class UserAddToGroup(UserBaseSamlAccount):
         self.base_no_matched_committee(use_super_admin=True)
 
     def base_no_matched_committee(self, use_super_admin: bool) -> None:
-        """Committee and orga level permissions still granted."""
+        """
+        * Committee and orga level permissions still granted.
+        * Old committee management rights retained.
+        """
+        user_id = 1 if use_super_admin else 2
         self.set_models(
             {
+                "committee/1": {"name": "com1", "manager_ids": [user_id]},
                 "organization/1": {
                     "idm_organization_management_key": "orga_rights",
                     "idm_committee_management_key": "committee_rights",
-                }
+                },
             }
         )
         self.setup_idm_models()
@@ -702,14 +708,14 @@ class UserAddToGroup(UserBaseSamlAccount):
         self.assert_status_code(response, 200)
         self.assert_model_not_exists("meeting_user/1")
         self.assert_model_exists(
-            f"user/{1 if use_super_admin else 2}",
+            f"user/{user_id}",
             {
                 "organization_management_level": (
                     OrganizationManagementLevel.SUPERADMIN
                     if use_super_admin
                     else OrganizationManagementLevel.CAN_MANAGE_ORGANIZATION
                 ),
-                "committee_management_ids": [60, 63],
+                "committee_management_ids": [1, 60, 63],
             },
         )
 
@@ -1181,7 +1187,7 @@ class UserAddToGroup(UserBaseSamlAccount):
             {"meeting_user_ids": [2], "name": "structure2"},
         )
         self.assert_any_debug_call(
-            "No entry in committee_management_list %s for user/%s.", None, 2
+            "No entry in committee_management_list %s for user/%s.", None, 0
         )
         self.assert_any_debug_call(
             "mapper/%ss IdP value %s did not satisfy the condition. %s",
@@ -1695,5 +1701,7 @@ class UserAddToGroup(UserBaseSamlAccount):
             },
         )
         self.assert_any_debug_call(
-            "mapping/4: override_default not allowed for user with set default_vote_weight."
+            "mapping/%s: override_default not allowed for user/%s with set default_vote_weight.",
+            4,
+            2,
         )
