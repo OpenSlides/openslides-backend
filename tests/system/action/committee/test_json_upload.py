@@ -47,6 +47,7 @@ class TestCommitteeJsonUpload(BaseCommitteeJsonUploadTest):
             "headers": [
                 {"property": "name", "type": "string", "is_object": True},
                 {"property": "description", "type": "string"},
+                {"property": "identity_key", "type": "string"},
                 {
                     "property": "forward_to_committees",
                     "type": "string",
@@ -1143,6 +1144,7 @@ class TestCommitteeJsonUploadForImport(BaseCommitteeJsonUploadTest):
                     {
                         "name": "test",
                         "description": "desc",
+                        "identity_key": "TRANCE",
                         "forward_to_committees": ["forward"],
                         "organization_tags": ["tag"],
                         "managers": ["admin"],
@@ -1162,6 +1164,7 @@ class TestCommitteeJsonUploadForImport(BaseCommitteeJsonUploadTest):
             "data": {
                 "name": {"info": ImportState.NEW, "value": "test"},
                 "description": "desc",
+                "identity_key": "TRANCE",
                 "forward_to_committees": [
                     {"value": "forward", "info": ImportState.DONE, "id": 1}
                 ],
