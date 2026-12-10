@@ -229,8 +229,9 @@ class MeetingUserMergeMixin(
                     "chat_message_ids",
                     "group_ids",
                     "structure_level_ids",
-                    "poll_entitled_user_ids",
                     "poll_option_ids",
+                    "poll_entitled_user_ids",  # merge + update of original_meeting_user_id
+                    "poll_delegated_entitled_user_ids",  # merge + update of original_delegated_meeting_user_id
                     "acting_ballot_ids",  # throw error if conflict on same poll
                     "represented_ballot_ids",  # throw error if conflict on same poll
                 ],
@@ -378,7 +379,7 @@ class MeetingUserMergeMixin(
         if len(
             bad_users := [
                 id_
-                for id_ in list(meeting_users.keys())
+                for id_ in meeting_users
                 if id_ in {*delegator_meeting_user_ids, *proxy_meeting_user_ids}
             ]
         ):
@@ -395,10 +396,8 @@ class MeetingUserMergeMixin(
         for meeting_user in meeting_users.values():
             if b_ids := list(
                 {
-                    *[
-                        *meeting_user.get("acting_ballot_ids", []),
-                        *meeting_user.get("represented_ballot_ids", []),
-                    ]
+                    *meeting_user.get("acting_ballot_ids", []),
+                    *meeting_user.get("represented_ballot_ids", []),
                 }
             ):
                 many_models = self.datastore.get_many(

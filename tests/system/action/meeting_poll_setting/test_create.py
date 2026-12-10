@@ -141,7 +141,7 @@ class MeetingPollSettingCreateActionTest(BaseActionTestCase):
         response = self.request("meeting_poll_setting.create", {"meeting_id": 17})
         self.assert_status_code(response, 400)
         self.assertEqual(
-            "One of the fields ['used_as_assignment_poll_config_in_meeting_id', 'used_as_motion_poll_config_in_meeting_id', 'used_as_topic_poll_config_in_meeting_id'] must be set.",
+            "One of the fields used_as_assignment_poll_config_in_meeting_id, used_as_motion_poll_config_in_meeting_id or used_as_topic_poll_config_in_meeting_id must be set.",
             response.json["message"],
         )
         self.assert_model_not_exists("meeting_poll_setting/1")
@@ -157,7 +157,7 @@ class MeetingPollSettingCreateActionTest(BaseActionTestCase):
         )
         self.assert_status_code(response, 400)
         self.assertEqual(
-            "Only one of ['used_as_assignment_poll_config_in_meeting_id', 'used_as_motion_poll_config_in_meeting_id', 'used_as_topic_poll_config_in_meeting_id'] can be set.",
+            "Only one of used_as_assignment_poll_config_in_meeting_id, used_as_motion_poll_config_in_meeting_id or used_as_topic_poll_config_in_meeting_id can be set.",
             response.json["message"],
         )
         self.assert_model_not_exists("meeting_poll_setting/1")

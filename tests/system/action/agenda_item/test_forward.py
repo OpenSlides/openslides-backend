@@ -1181,7 +1181,7 @@ class AgendaItemForwardActionTest(BaseActionTestCase):
                             *mediafile_data[1], for_writing=False
                         ),
                         "meeting_mediafile_ids": (
-                            list(mediafile_data[2].keys()) if mediafile_data[2] else []
+                            list(mediafile_data[2]) if mediafile_data[2] else []
                         ),
                     },
                 )

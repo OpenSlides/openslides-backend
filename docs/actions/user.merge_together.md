@@ -69,11 +69,31 @@ Any date in the custom payload data from the request overwrites anything that wo
 Data validity of the results is checked according to user.update rules.
 
 The secondary users are deleted.
-This means that a line
-`{"voted": false, "present": true, "user_id": 4, "vote_delegated_to_user_id": 7}`
+
+Any `poll_entitled_user` that has `meeting_user_id` or `delegated_meeting_user_id`
+set to the id of any secondary user's meeting_user will have this value moved into
+`original_meeting_user_id` or `original_delegated_meeting_user_id` respectively.
+`meeting_user_id` or `delegated_meeting_user_id` will be replaced with the `meeting_user_id`
+of the primary user in this meeting.
+
+This means that an affected poll_entitled_user entry
+
+```
+  meeting_user_id: 4
+  delegated_meeting_user_id: 7
+```
+
 becomes
-`{"voted": false, "present": true, "user_id": 4, "vote_delegated_to_user_id": 7, "user_merged_into_id": 2, "delegation_user_merged_into_id": 10}`
-after two merges where for the first `user/4` was merged into `user/2` and for the second `user/7` was merged into `user/10`.
+
+```
+  meeting_user_id: 2
+  delegated_meeting_user_id: 10
+  original_meeting_user_id: 4
+  original_delegated_meeting_user_id: 7
+```
+
+after two merges where for the first user with `meeting_user/4` was merged into user that has `meeting_user/2` in the same meeting and for the second user with `metting_user/7` was merged into user that has `meeting_user/10` in the same meeting.
+
 This is to ensure that the client can recognize where users were merged, as simply replacing the ids may cause situations where a user is present on a list twice and not replacing them would mean that the user that voted would not be recognizable anymore.
 
 #### Merging of sub-collections
