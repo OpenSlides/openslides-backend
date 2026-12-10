@@ -2536,6 +2536,8 @@ class PollConfigSelection(Model):
         constraints={
             "enum": [
                 "no_general",
+                "no_nota",
+                "no_empty",
                 "valid",
                 "cast",
                 "entitled",
