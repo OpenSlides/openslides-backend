@@ -47,6 +47,7 @@ class TestCommitteeJsonUpload(BaseCommitteeJsonUploadTest):
             "headers": [
                 {"property": "name", "type": "string", "is_object": True},
                 {"property": "description", "type": "string"},
+                {"property": "identity_key", "type": "string"},
                 {
                     "property": "forward_to_committees",
                     "type": "string",
