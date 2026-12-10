@@ -85,6 +85,9 @@ class UserCommonSamlAccount(UserBaseSamlAccount):
             "data.username must be valid exactly by one definition (0 matches found)",
             response.json["message"],
         )
+        self.logger.warning.assert_any_call(
+            "No saml_id sent by idp. [{'username': [], 'lastName': 'Cartwright'}]"
+        )
 
     def test_save_more_than_one_user_instances_provided(self) -> None:
         response = self.request_multi(
@@ -134,6 +137,13 @@ class UserCommonSamlAccount(UserBaseSamlAccount):
             },
         )
         self.assert_model_exists("gender/5", {"name": "cloud"})
+        self.assert_any_debug_call("No idm mappers configured.")
+        self.assert_any_debug_call(
+            "Discarding %s/%s for general account information.", "email", "email"
+        )
+        self.assert_any_debug_call(
+            "Not allowed organization management level %s.", None
+        )
 
 
 class UserCreateSamlAccount(UserBaseSamlAccount):
@@ -179,7 +189,7 @@ class UserCreateSamlAccount(UserBaseSamlAccount):
         response = self.request(
             "user.idm_save_user",
             {
-                "username": ["111222333"],
+                "username": ["111222333", "second"],
                 "title": ["Dr."],
                 "firstName": ["Max"],
                 "lastName": ["Mustermann"],
@@ -205,6 +215,9 @@ class UserCreateSamlAccount(UserBaseSamlAccount):
                 "is_active": True,
                 "is_physical_person": True,
             },
+        )
+        self.assert_any_debug_call(
+            "IDP sent additional unused data. %s", ["111222333", "second"]
         )
 
     def test_create_saml_account_username_exists(self) -> None:
@@ -340,6 +353,7 @@ class UserUpdateSamlAccount(UserBaseSamlAccount):
         )
         self.assert_status_code(response, 200)
         self.assert_model_exists("user/78", user_data)
+        self.assert_any_debug_call("No changes to user/%s. Skipping UserUpdate.", 78)
 
     def test_create_saml_account_all_fields_mixed_changes(self) -> None:
         self.set_models(
@@ -386,6 +400,11 @@ class UserUpdateSamlAccount(UserBaseSamlAccount):
                 "is_active": False,
                 "is_physical_person": True,
             },
+        )
+        self.assert_any_debug_call(
+            "Discarding %s/%s for general account information because it's empty.",
+            "pronoun",
+            "pronoun",
         )
 
     def test_gender_to_none(self) -> None:
@@ -638,7 +657,7 @@ class UserAddToGroup(UserBaseSamlAccount):
         self.setup_idm_models()
         response = self.request("user.idm_save_user", {"username": "Joe"})
         self.assert_status_code(response, 200)
-        self.app.logger.warning.assert_any_call(  # type: ignore [attr-defined]
+        self.logger.warning.assert_any_call(
             "SSO login enabled but idm identity key not set in organization."
         )
 
@@ -652,19 +671,28 @@ class UserAddToGroup(UserBaseSamlAccount):
         )
 
     def test_no_matched_committee(self) -> None:
+        self.set_models({"user/2": {"username": "2", "saml_id": "111"}})
         self.base_no_matched_committee(use_super_admin=False)
+        self.assert_any_debug_call(
+            "No committee matched with identity value in %s for user/%s", ["1337"], 2
+        )
 
     def test_no_matched_committee_superadmin(self) -> None:
         self.base_no_matched_committee(use_super_admin=True)
 
     def base_no_matched_committee(self, use_super_admin: bool) -> None:
-        """Committee and orga level permissions still granted."""
+        """
+        * Committee and orga level permissions still granted.
+        * Old committee management rights retained.
+        """
+        user_id = 1 if use_super_admin else 2
         self.set_models(
             {
+                "committee/1": {"name": "com1", "manager_ids": [user_id]},
                 "organization/1": {
                     "idm_organization_management_key": "orga_rights",
                     "idm_committee_management_key": "committee_rights",
-                }
+                },
             }
         )
         self.setup_idm_models()
@@ -680,14 +708,14 @@ class UserAddToGroup(UserBaseSamlAccount):
         self.assert_status_code(response, 200)
         self.assert_model_not_exists("meeting_user/1")
         self.assert_model_exists(
-            f"user/{1 if use_super_admin else 2}",
+            f"user/{user_id}",
             {
                 "organization_management_level": (
                     OrganizationManagementLevel.SUPERADMIN
                     if use_super_admin
                     else OrganizationManagementLevel.CAN_MANAGE_ORGANIZATION
                 ),
-                "committee_management_ids": [60, 63],
+                "committee_management_ids": [1, 60, 63],
             },
         )
 
@@ -786,6 +814,7 @@ class UserAddToGroup(UserBaseSamlAccount):
             "meeting_user/1", {"group_ids": [4], "structure_level_ids": None}
         )
         self.assert_model_not_exists("meeting_user/2")
+        self.assert_any_debug_call("No groups found in idm matching.")
 
     def test_meeting_disabled(self) -> None:
         self.set_models({"meeting/1": {"enable_idm_matching": False}})
@@ -808,13 +837,24 @@ class UserAddToGroup(UserBaseSamlAccount):
         self.assert_model_not_exists("structure_level/2")
         self.assert_model_exists("meeting_user/1", {"meeting_id": 4})
         self.assert_model_not_exists("meeting_user/2")
+        self.assert_any_debug_call("Meetings %s not enabled for idm matching.", {1})
 
     def test_create_user_with_multi_membership(self) -> None:
         """
         Shows:
             * generally works for multiple matching mappers on different meetings
             * vote weight accepts integers
+            * user present status is removed
         """
+        self.set_models(
+            {
+                "user/2": {
+                    "username": "111",
+                    "saml_id": "111",
+                    "is_present_in_meeting_ids": [4],
+                }
+            }
+        )
         self.setup_idm_models()
         response = self.request(
             "user.idm_save_user",
@@ -830,6 +870,7 @@ class UserAddToGroup(UserBaseSamlAccount):
                 "idp_commentary": "normal data used",
                 "vw": 42,
                 "kv_vw": 13.0,
+                "kv_presence": False,
                 "idpskeyforcommitteemembership": "42231337",
             },
         )
@@ -842,7 +883,7 @@ class UserAddToGroup(UserBaseSamlAccount):
                 "email": "holzi@holz.de",
                 "meeting_user_ids": [1, 2],
                 "meeting_ids": [1, 4],
-                "is_present_in_meeting_ids": [1, 4],
+                "is_present_in_meeting_ids": None,
             },
         )
         self.assert_model_exists(
@@ -1068,7 +1109,7 @@ class UserAddToGroup(UserBaseSamlAccount):
                 "regex": "Del.*Admin",  # doesn't map since every entry is checked individually
                 "mapper_id": 1,
             },
-            2: {"idm_field": "eery_number", "regex": "5", "mapper_id": 2},
+            2: {"idm_field": "eery_number", "regex": "6", "mapper_id": 2},
             3: {"idm_field": "membership-list", "regex": "Delegates", "mapper_id": 2},
         }
         self.setup_idm_models()
@@ -1081,7 +1122,7 @@ class UserAddToGroup(UserBaseSamlAccount):
                 "participant_number": "MG_1254",
                 "idp_group_attribute": "Delegates",
                 "kv_member_number": "KV_Könighols",
-                "eery_number": 5,
+                "eery_number": 666,
                 "membership-list": ["Delegates", "Admin"],
                 "kv_email": "hols@holz.de",
                 "participant_kv_number": "MG_1254",
@@ -1145,6 +1186,31 @@ class UserAddToGroup(UserBaseSamlAccount):
             "structure_level/2",
             {"meeting_user_ids": [2], "name": "structure2"},
         )
+        self.assert_any_debug_call(
+            "No entry in committee_management_list %s for user/%s.", None, 0
+        )
+        self.assert_any_debug_call(
+            "mapper/%ss IdP value %s did not satisfy the condition. %s",
+            1,
+            ["Delegates", "Admin"],
+            {
+                "id": 1,
+                "idm_field": "membership-list",
+                "regex": "Del.*Admin",
+                "mapper_id": 1,
+            },
+        )
+        self.assert_any_debug_call(
+            "mapper/%ss successful, however, IdP value %s did not satisfy the condition when full matching. %s",
+            2,
+            [666],
+            {
+                "id": 2,
+                "idm_field": "eery_number",
+                "regex": "6",
+                "mapper_id": 2,
+            },
+        )
 
     def test_create_user_mapping_no_mapping(self) -> None:
         self.mappings = {}
@@ -1205,10 +1271,8 @@ class UserAddToGroup(UserBaseSamlAccount):
             },
         )
         self.assert_status_code(response, 200)
-        self.app.logger.info.assert_any_call(  # type: ignore [attr-defined]
-            "Created new structure levels: ['structure2']"
-        )
-        self.app.logger.info.assert_any_call(  # type: ignore [attr-defined]
+        self.logger.info.assert_any_call("Created new structure levels: ['structure2']")
+        self.logger.info.assert_any_call(
             "Created new structure levels: ['structure1', 'structure2']"
         )
         self.assert_model_exists(
@@ -1442,13 +1506,17 @@ class UserAddToGroup(UserBaseSamlAccount):
     def test_update_user_add_group_to_existing_groups(self) -> None:
         """
         Shows:
+            * Matches committees from later element in list.
             * group added
+            * vote_weight is accepted despite override_default = False and because of missing default vote weight.
             * silent fail if vote weight not decimal eg. string
             * silent fail if present not accepted value
             * user created and logged in
             * default group removed as it's not legal next to other groups
         """
         self.set_user_groups(1, [1, 3])
+        self.set_models({"user/1": {"default_vote_weight": None}})
+        self.mappings[3]["override_default"] = False
         self.setup_idm_models()
         response = self.request(
             "user.idm_save_user",
@@ -1460,7 +1528,7 @@ class UserAddToGroup(UserBaseSamlAccount):
                 "kv_member_number": "KV_Könighols",
                 "kv_group_attribute": "Delegates",
                 "kv_structure": "structure2",
-                "idpskeyforcommitteemembership": "42231337",
+                "idpskeyforcommitteemembership": ["rrr", "42231337"],
                 "vw": "Iwillfailsilently",
                 "presence": "hontou",
             },
@@ -1473,6 +1541,7 @@ class UserAddToGroup(UserBaseSamlAccount):
                 "username": "admin",
                 "meeting_user_ids": [1, 2],
                 "meeting_ids": [1, 4],
+                "default_vote_weight": None,
             },
         )
         self.assert_model_exists(
@@ -1484,17 +1553,26 @@ class UserAddToGroup(UserBaseSamlAccount):
         self.assert_model_exists(
             "group/2", {"meeting_user_ids": [1], "external_id": "Delegates"}
         )
-        self.app.logger.error.assert_any_call(  # type: ignore [attr-defined]
+        self.logger.error.assert_any_call(
             "Saml user with invalid value Iwillfailsilently for vote_weight tried to log in."
         )
-        self.app.logger.error.assert_any_call(  # type: ignore [attr-defined]
+        self.logger.error.assert_any_call(
             "Saml user with invalid value hontou for present tried to log in."
+        )
+        self.assert_any_debug_call(
+            "Neither value nor default for %s and mapping/%s.", "structure_level_ids", 1
+        )
+        self.assert_any_debug_call(
+            "Removed the default group for user/%s in meeting/%s since other groups exist for this user.",
+            1,
+            1,
         )
 
     def test_create_user_with_float_vote_weight(self) -> None:
         """
         Shows:
             * vote weight accepts no floats
+            * Matches both committees from string list.
         """
         del self.mappers[1]
         for id_ in range(1, 10, 2):
@@ -1502,6 +1580,7 @@ class UserAddToGroup(UserBaseSamlAccount):
         del self.conditions[1]
         del self.conditions[2]
         self.setup_idm_models()
+        self.set_models({"committee/63": {"identity_key": "1337"}})
         response = self.request(
             "user.idm_save_user",
             {
@@ -1516,7 +1595,7 @@ class UserAddToGroup(UserBaseSamlAccount):
                 "idp_commentary": "normal data used",
                 "vw": 42,
                 "kv_vw": 13.0,
-                "idpskeyforcommitteemembership": "42231337",
+                "idpskeyforcommitteemembership": "4223, 1337",
             },
         )
         self.assert_status_code(response, 200)
@@ -1565,4 +1644,64 @@ class UserAddToGroup(UserBaseSamlAccount):
         self.assert_model_exists(
             "structure_level/2",
             {"meeting_user_ids": [2], "name": "structure2"},
+        )
+
+    def test_create_user_no_override_vote_weight(self) -> None:
+        """
+        Shows:
+            * vote weight cannot be set because default vote weight set
+        """
+        self.set_models({"user/2": {"username": "111", "saml_id": "111"}})
+        self.mappings[4]["override_default"] = False
+        for id_ in range(1, 10, 2):
+            del self.mappings[id_]
+        del self.conditions[1]
+        del self.conditions[2]
+        del self.mappers[1]
+        self.setup_idm_models()
+        response = self.request(
+            "user.idm_save_user",
+            {
+                "username": ["111"],
+                "member_number": "LV_Königholz",
+                "email": "holzi@holz.de",
+                "participant_number": "MG_1254",
+                "kv_member_number": "KV_Könighols",
+                "kv_email": "hols@holz.de",
+                "participant_kv_number": "MG_1254",
+                "kv_structure": "structure2",
+                "idp_commentary": "normal data used",
+                "kv_vw": 13,
+                "idpskeyforcommitteemembership": "42231337",
+            },
+        )
+        self.assert_status_code(response, 200)
+        self.assert_model_exists(
+            "meeting_user/1",
+            {
+                "user_id": 2,
+                "meeting_id": 1,
+                "group_ids": [2, 3],
+                "structure_level_ids": [1],
+                "vote_weight": None,
+                "number": "MG_1254",
+                "comment": "normal data used",
+            },
+        )
+        self.assert_model_exists(
+            "meeting_user/2",
+            {
+                "user_id": 2,
+                "group_ids": [5],
+                "meeting_id": 4,
+                "comment": "normal data used",
+                "structure_level_ids": [2],
+                "vote_weight": None,
+                "number": "MG_1254",
+            },
+        )
+        self.assert_any_debug_call(
+            "mapping/%s: override_default not allowed for user/%s with set default_vote_weight.",
+            4,
+            2,
         )
