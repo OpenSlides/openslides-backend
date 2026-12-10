@@ -85,6 +85,7 @@ class Migration(DiffMixin, BaseMigration):
         "poll": [
             "global_yes",
             "global_no",
+            "global_abstain",
             "content_object_id",
             "global_option_id",
             "min_votes_amount",
@@ -743,6 +744,14 @@ class Migration(DiffMixin, BaseMigration):
             {"state": "finished", "published": True},
             FilterOperator("state", "=", "published"),
         )
+        self.update_matching_entries(
+            poll_t,
+            {"allow_empty": True},
+            filter_migration_table=And(
+                FilterOperator("global_option_id", "!=", None),
+                FilterOperator("global_abstain", "=", True),
+            ),
+        )
         self.update_all_entries(
             poll_t,
             {"allow_invalid": False, "allow_vote_split": False},
@@ -783,7 +792,21 @@ class Migration(DiffMixin, BaseMigration):
                         END
                 END;
                 """)
-
+        self.execute_query("""
+            ALTER TABLE option_m
+                ADD COLUMN nota decimal(16,6),
+                ADD COLUMN empty decimal(16,6);
+        """)
+        self.execute_query("""
+            UPDATE option_m o
+            SET
+                nota = COALESCE(o.yes, 0) + COALESCE(o.no, 0),
+                empty = COALESCE(o.abstain, 0),
+                yes = NULL,
+                no = NULL,
+                abstain = NULL
+            WHERE o.used_as_global_option_in_poll_id IS NOT NULL;
+        """)
         self.execute_query("""
             ALTER TABLE vote_m
                 ADD COLUMN poll_id integer,
@@ -881,7 +904,7 @@ class Migration(DiffMixin, BaseMigration):
         self._generate_poll_result(
             option_m,
             migrated_polls,
-            self._get_aggregated_poll_result_part("option_m", ["yes", "no"]),
+            self._get_aggregated_poll_result_part("option_m", ["yes", "no", "abstain"]),
         )
         new_ballot_user_ids = [
             entry["id"]
@@ -1044,7 +1067,6 @@ class Migration(DiffMixin, BaseMigration):
                 + assignment_rating_approval_polls,
             ),
         ):
-            polls_filter = FilterOperator("poll_id", "in", poll_ids)
             self.insert_from_other_table(
                 "poll_option",
                 InsertFromTables(
@@ -1054,7 +1076,7 @@ class Migration(DiffMixin, BaseMigration):
                                 option_m,
                                 [],
                                 And(
-                                    polls_filter,
+                                    FilterOperator("poll_id", "in", poll_ids),
                                     FilterOperator(
                                         "used_as_global_option_in_poll_id",
                                         "=",
@@ -1080,17 +1102,11 @@ class Migration(DiffMixin, BaseMigration):
                 CREATE TEMP TABLE poll_result_source_m ON COMMIT DROP AS
                 SELECT
                     o.poll_id,
-                    SUM(COALESCE(o.abstain, 0)) AS abstain,
-                    SUM(COALESCE(o.yes, 0) + COALESCE(o.no, 0)) FILTER (
-                        WHERE o.used_as_global_option_in_poll_id = o.poll_id
-                    ) AS nota,
+                    SUM(o.empty) AS empty,
+                    SUM(o.nota) AS nota,
                     jsonb_strip_nulls(
                         jsonb_object_agg(
-                            CASE
-                                WHEN p.content_object_id LIKE 'topic/%%'
-                                THEN o.text
-                                ELSE o.id::text
-                            END,
+                            o.id::text,
                             CASE
                                 WHEN p.pollmethod = 'N'
                                 THEN NULLIF(o.no, 0)::text
@@ -1111,10 +1127,12 @@ class Migration(DiffMixin, BaseMigration):
             sql.SQL("""
                 INSERT INTO poll_result_source_m (
                     poll_id,
+                    empty,
                     options_json
                 )
                 SELECT
                     o.poll_id,
+                    SUM(o.empty),
                     jsonb_object_agg(
                         o.id::text,
                         jsonb_strip_nulls(
@@ -1124,6 +1142,8 @@ class Migration(DiffMixin, BaseMigration):
                                 'abstain', NULLIF(o.abstain, 0)::text
                             )
                         )
+                    ) FILTER (
+                        WHERE o.used_as_global_option_in_poll_id IS NULL
                     ) AS options_json
                 FROM option_m o
                 WHERE o.poll_id = ANY(%s)
@@ -1158,13 +1178,16 @@ class Migration(DiffMixin, BaseMigration):
                         MIN(mur.id) AS represented_meeting_user_id,
                         MIN(mua.id) AS acting_meeting_user_id,
                         CASE
+                            WHEN BOOL_OR(o.used_as_global_option_in_poll_id IS NOT NULL)
+                                THEN CASE
+                                    WHEN MIN(v.value) = 'abstain' THEN NULL
+                                    ELSE 'nota'
+                                END
                             WHEN BOOL_OR(p.config_type = 'rating_approval')
                                 THEN jsonb_object_agg(
                                     v.option_id::text,
                                     v.value
                                 )::text
-                            WHEN BOOL_OR(o.used_as_global_option_in_poll_id IS NOT NULL)
-                                THEN 'nota'
                             WHEN BOOL_OR(p.config_type = 'rating_score')
                                 THEN jsonb_object_agg(
                                     o.id::text,
@@ -1257,7 +1280,7 @@ class Migration(DiffMixin, BaseMigration):
                                 ColumnDataSource(
                                     "allow_nota",
                                     value_sql=sql.SQL(
-                                        "(poll_m.global_option_id IS NOT NULL)"
+                                        "(poll_m.global_option_id IS NOT NULL AND (p.global_yes = TRUE OR p.global_no = TRUE))"
                                     ),
                                 ),
                                 ColumnDataSource(
@@ -1341,7 +1364,7 @@ class Migration(DiffMixin, BaseMigration):
                                 ColumnDataSource(
                                     "allow_nota",
                                     value_sql=sql.SQL(
-                                        "(poll_m.global_option_id IS NOT NULL)"
+                                        "(poll_m.global_option_id IS NOT NULL AND (p.global_yes = TRUE OR p.global_no = TRUE))"
                                     ),
                                 ),
                             ],
@@ -1464,7 +1487,7 @@ class Migration(DiffMixin, BaseMigration):
                 column: sql.SQL(
                     "NULLIF({source_column}, 0)::numeric(16,6)::text"
                 ).format(source_column=sql.Identifier(source_table, column))
-                for column in [*extra_source_columns, "abstain"]
+                for column in [*extra_source_columns, "empty"]
             },
             "entitled_users": sql.Identifier("cte_entitled_users", "all"),
             "entitled_users_present": sql.Identifier("cte_entitled_users", "present"),

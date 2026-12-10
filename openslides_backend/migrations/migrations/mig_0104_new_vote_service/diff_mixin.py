@@ -44,6 +44,7 @@ class DiffMixin:
             [
                 "global_yes",
                 "global_no",
+                "global_abstain",
                 "content_object_id",
                 "global_option_id",
                 "min_votes_amount",
