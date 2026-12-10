@@ -270,11 +270,14 @@ class OrganizationUpdateActionTest(BaseActionTestCase):
     def test_update_broken_saml_attr_mapping_unknown_field(self) -> None:
         response = self.request(
             "organization.update",
-            {"id": 1, "saml_attr_mapping": {"saml_id": "111", "unkown_field": "xxx"}},
+            {
+                "id": 1,
+                "saml_attr_mapping": {"saml_id": "111", "meeting_mappers": "xxx"},
+            },
         )
         self.assert_status_code(response, 400)
         assert (
-            "data.saml_attr_mapping must not contain {'unkown_field'} properties"
+            "data.saml_attr_mapping must not contain {'meeting_mappers'} properties"
             in response.json["message"]
         )
 
