@@ -30,3 +30,11 @@ class MediaService(Protocol):
         any Error reported from MediaService-Request
         """
         ...
+
+    @abstractmethod
+    def delete_mediafile(self, id_: int) -> None:
+        """
+        Throws a MediaServiceException, if there is a ConnectionError or
+        any Error reported from MediaService-Request
+        """
+        ...

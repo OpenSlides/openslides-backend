@@ -37,6 +37,12 @@ class MediaServiceAdapter(MediaService):
         self._handle_upload(url, payload, description="Duplicate of mediafile: ")
         self.logger.debug("File successfully duplicated on the media service")
 
+    def delete_mediafile(self, id_: int) -> None:
+        url = self.media_url + "delete_mediafile/"
+        payload = {"id": id_}
+        self._handle_upload(url, payload, description="Delete mediafile: ")
+        self.logger.debug("File successfully deleted from the media service")
+
     def _handle_upload(
         self, url: str, payload: dict[str, Any], description: str
     ) -> None:

@@ -763,6 +763,7 @@ l,m,n,"""
             },
         )
         self.media.upload_mediafile.assert_called_with(file_content, 11, "text/plain")
+        self.media.delete_mediafile.assert_not_called()
         self.assert_model_exists(
             "group/112",
             {
@@ -770,6 +771,42 @@ l,m,n,"""
                 "meeting_mediafile_inherited_access_group_ids": [1111],
             },
         )
+
+    def test_create_multi_second_fails(self) -> None:
+        self.create_meeting(110)
+        self.create_mediafile(10, 110, is_directory=True)
+        self.set_models(
+            {
+                "meeting_mediafile/1110": {
+                    "meeting_id": 110,
+                    "mediafile_id": 10,
+                    "is_public": True,
+                },
+            }
+        )
+        file_content = base64.b64encode(b"testtesttest").decode()
+        response = self.request_multi(
+            "mediafile.upload",
+            [
+                {
+                    "title": "title_xXRGTLAJ",
+                    "owner_id": "meeting/110",
+                    "filename": "fn_jumbo.txt",
+                    "file": file_content,
+                    "parent_id": 10,
+                    "access_group_ids": [112],
+                },
+                {
+                    "title": "title_xXRGTLAJ_fails",
+                    "owner_id": "organization/1",
+                    "filename": "fn_jumbo_fails.txt",
+                    "file": file_content,
+                },
+            ]
+        )
+        self.assert_status_code(response, 400)
+        self.media.upload_mediafile.assert_called_with(file_content, 11, "text/plain")
+        self.media.delete_mediafile.assert_called_with(11)
 
     def test_create_media_directory_group(self) -> None:
         self.create_meeting(110)
