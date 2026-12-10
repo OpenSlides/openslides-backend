@@ -1,10 +1,14 @@
 import datetime
+from collections import defaultdict
 from collections.abc import Iterable
 from decimal import Decimal
-from typing import Any
+from typing import Any, cast
 
 from openslides_backend.migrations.migration_helper import MigrationHelper
-from openslides_backend.shared.patterns import is_reserved_field
+from openslides_backend.shared.patterns import (
+    collection_and_id_from_fqid,
+    is_reserved_field,
+)
 from openslides_backend.shared.util import ONE_ORGANIZATION_FQID, ONE_ORGANIZATION_ID
 
 from ..models.base import model_registry
@@ -22,12 +26,17 @@ from .patterns import collection_from_fqid, fqid_from_collection_and_id, id_from
 
 FORBIDDEN_FIELDS = ["forwarded_motion_ids"]
 
-NON_CASCADING_MEETING_RELATION_LISTS = ["poll_candidate_list_ids", "poll_candidate_ids"]
-
 HISTORY_FIELDS_PER_COLLECTION = {
     "meeting": ["relevant_history_entry_ids"],
     "user": ["history_entry_ids", "history_position_ids"],
-    **{collection: ["history_entry_ids"] for collection in ["motion", "assignment"]},
+    **{
+        collection: ["history_entry_ids"]
+        for collection in cast(
+            GenericRelationField,
+            model_registry["history_entry"]().get_field("model_id"),
+        ).to
+        if collection != "user"
+    },
 }
 
 
@@ -217,6 +226,29 @@ def export_meeting(
                         user_ids.add(results["meeting_user"][id_]["user_id"])
     add_users(list(user_ids), export, meeting_id, datastore, internal_target)
 
+    # Get related configs, options and ballots
+    if polls := export.get("poll"):
+        related_collections: dict[str, list[int]] = defaultdict(list)
+        for poll in polls.values():
+            for collection_base_name in ["ballot", "ballot_user", "option"]:
+                if ids := poll.get(f"{collection_base_name}_ids"):
+                    related_collections[f"poll_{collection_base_name}"].extend(ids)
+            config_collection, config_id = collection_and_id_from_fqid(
+                poll["config_id"]
+            )
+            related_collections[config_collection].append(int(config_id))
+        related_models = datastore.get_many(
+            [
+                GetManyRequest(collection, ids, get_fields_for_export(collection))
+                for collection, ids in related_collections.items()
+            ],
+            lock_result=False,
+        )
+        for collection, data in related_models.items():
+            export.setdefault(collection, {}).update(
+                {str(id_): instance_data for id_, instance_data in data.items()}
+            )
+
     # Sort instances by id within each collection
     for collection, instances in export.items():
         if collection == "_migration_index":
@@ -297,20 +329,12 @@ def add_users(
             gender_dict = datastore.get_all("gender", ["name"], lock_result=False)
             user["gender"] = gender_dict.get(gender_id, {}).get("name")
         # limit user fields to exported objects
-        collection_field_tupels = [
-            ("meeting_user", "meeting_user_ids"),
-            ("poll", "poll_voted_ids"),
-            ("option", "option_ids"),
-            ("vote", "vote_ids"),
-            ("poll_candidate", "poll_candidate_ids"),
-            ("vote", "delegated_vote_ids"),
+        # Check voting related fields for mu
+        user["meeting_user_ids"] = [
+            id_
+            for id_ in user.get("meeting_user_ids", [])
+            if export_data.get("meeting_user", {}).get(str(id_))
         ]
-        for collection, fname in collection_field_tupels:
-            user[fname] = [
-                id_
-                for id_ in user.get(fname, [])
-                if export_data.get(collection, {}).get(str(id_))
-            ]
 
     export_data["user"] = users
 
@@ -338,13 +362,8 @@ def get_relation_fields() -> Iterable[RelationListField]:
         if (
             isinstance(field, RelationListField)
             and field not in HISTORY_FIELDS_PER_COLLECTION["meeting"]
-            and (
-                (
-                    field.on_delete == OnDelete.CASCADE
-                    and field.get_own_field_name().endswith("_ids")
-                )
-                or field.get_own_field_name() in NON_CASCADING_MEETING_RELATION_LISTS
-            )
+            and field.on_delete == OnDelete.CASCADE
+            and field.get_own_field_name().endswith("_ids")
         ):
             yield field
 
