@@ -61,7 +61,7 @@ Idm being a shorthand for identity management.
     - Previously set groups and structure levels will not be unset.
     - Vote weights need to be given as maximum 6 fractional digits decimal strings or integers. Values are only applied if `override_default` is set to true on the mapping or the user has no default_vote_weight; otherwise this is logged on debug. Invalid values are logged as errors and the field is not set.
     - present is parsed as boolean (f.e. true/false, 1/0); invalid values are logged as errors and the field is not set. It updates is_present_in_meeting_ids.
-- On conflict of multiple mappers mappings on a same meetings field the data of the mapper with the highest `idm_mapper/weight` is used (mappers are sorted ascending by weight, default 10000; the last one wins. On a tie the older `idm_mapper`.).
+- When multiple mappers mappings map the same meeting related field, the last mapper wins (`idm_mapping`s are applied in ascending `idm_mapper/weight` order, default 10000; ties are broken by the higher `idm_mapper/id`, the newer wins).
     - Structure levels data is combined over mappers.
     - Comments are concatenated with a single space over mappers.
 - The value stored within `organization/idm_organization_management_key` resolves the idp sent data to which type of organization management level the user gets. Only CAN_MANAGE_ORGANIZATION and CAN_MANAGE_USERS are accepted (otherwise debug-log); the level is only raised, never lowered.
