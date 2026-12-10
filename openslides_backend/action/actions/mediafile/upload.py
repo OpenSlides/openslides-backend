@@ -2,7 +2,7 @@ import base64
 import mimetypes
 from datetime import datetime
 from io import BytesIO
-from typing import Any, TypedDict, cast
+from typing import Any, TypedDict, cast, Callable
 from zoneinfo import ZoneInfo
 
 import magic as python_magic
@@ -179,3 +179,10 @@ class MediafileUploadAction(MediafileCreateMixin, CreateAction):
                 "pages": 0,
                 "encrypted": True,
             }
+    
+    def get_on_failure(self, action_data: ActionData) -> Callable[[], None] | None:
+        def on_failure() -> None:
+            for date in action_data:
+                if id_ := date.get("id"):
+                    self.media.delete_mediafile(id_)
+        return on_failure
