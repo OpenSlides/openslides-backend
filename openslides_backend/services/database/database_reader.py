@@ -4,6 +4,7 @@ from psycopg import Connection, rows, sql
 from psycopg.errors import (
     DatabaseError,
     InterfaceError,
+    ProgrammingError,
     SerializationFailure,
     UndefinedColumn,
     UndefinedFunction,
@@ -259,6 +260,10 @@ class DatabaseReader(SqlQueryHelper):
         except SerializationFailure as e:
             self.logger.error(str(e))
             raise DatabaseInternalException("SerializationFailure") from e
+        except ProgrammingError as e:
+            raise DatabaseException(
+                f"Collection: {collection} and mapped fields: {mapped_fields} led to an error. Most likely a wrong data type."
+            ) from e
         except DatabaseError as e:
             self.logger.error(str(e))
             raise DatabaseException("Psycopg encountered a new problem.") from e

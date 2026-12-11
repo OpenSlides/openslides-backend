@@ -157,6 +157,7 @@ class CommitteeImport(BaseImportAction, CommitteeImportMixin):
                 for field in (
                     "id",
                     "description",
+                    "identity_key",
                     "forward_to_committee_ids",
                     "manager_ids",
                     "organization_tag_ids",
