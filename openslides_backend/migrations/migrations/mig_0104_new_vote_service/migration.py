@@ -147,15 +147,15 @@ class Migration(DiffMixin, BaseMigration):
                 ],
                 """
                 AND (
-                    poll.content_object_id LIKE 'motion/%%'
+                    poll_t.content_object_id LIKE 'motion/%%'
                     OR (
-                        poll.content_object_id LIKE 'assignment/%%'
+                        poll_t.content_object_id LIKE 'assignment/%%'
                         AND (
-                            option.content_object_id LIKE 'poll_candidate_list/%%'
+                            option_t.content_object_id LIKE 'poll_candidate_list/%%'
                             OR (
-                                option.content_object_id LIKE 'user/%%'
-                                AND poll.max_votes_per_option <= 1
-                                AND poll.pollmethod IN ('YN', 'YNA')
+                                option_t.content_object_id LIKE 'user/%%'
+                                AND poll_t.max_votes_per_option <= 1
+                                AND poll_t.pollmethod IN ('YN', 'YNA')
                             )
                         )
                     )
@@ -169,7 +169,7 @@ class Migration(DiffMixin, BaseMigration):
                     FilterOperator("max_votes_per_option", ">", 1),
                 ),
                 ["Y", "valid", "cast", "entitled", "entitled_present", "disabled"],
-                " AND option.content_object_id LIKE 'user/%%'",
+                " AND option_t.content_object_id LIKE 'user/%%'",
             ),
             (
                 And(
@@ -185,7 +185,7 @@ class Migration(DiffMixin, BaseMigration):
                     "entitled_present",
                     "disabled",
                 ],
-                " AND option.content_object_id LIKE 'user/%%'",
+                " AND option_t.content_object_id LIKE 'user/%%'",
             ),
         ):
             if message := self._check_allowed_values(
@@ -220,9 +220,10 @@ class Migration(DiffMixin, BaseMigration):
         self.execute_query("""
             SELECT o.id
             FROM poll_t p
-            JOIN option o ON o.poll_id = p.id
+            JOIN option_t o
+                ON o.poll_id = p.id
             WHERE (
-                o.used_as_global_option_in_poll_id IS NULL
+                p.global_option_id IS NULL
                 AND p.content_object_id LIKE 'motion/%'
                 AND (
                     o.content_object_id IS NULL
@@ -238,15 +239,14 @@ class Migration(DiffMixin, BaseMigration):
 
         self.execute_query("""
             SELECT o.id
-            FROM option o
-            JOIN poll_t p ON o.poll_id = p.id
-            WHERE (
-                p.content_object_id LIKE 'assignment/%'
-                AND o.used_as_global_option_in_poll_id IS NULL
-                AND NOT (
-                    o.content_object_id LIKE 'user/%'
-                    OR o.content_object_id LIKE 'poll_candidate_list/%'
-                )
+            FROM option_t o
+            JOIN poll_t p
+                ON p.id = o.poll_id
+                AND p.global_option_id IS NULL
+                AND p.content_object_id LIKE 'assignment/%'
+            WHERE NOT (
+                o.content_object_id LIKE 'user/%'
+                OR o.content_object_id LIKE 'poll_candidate_list/%'
             );
             """)
         if entries := self.cursor.fetchall():
@@ -273,11 +273,11 @@ class Migration(DiffMixin, BaseMigration):
 
         # Global option exists if global_yes or global_no is True
         self.execute_query(
-            "SELECT id FROM poll WHERE (global_yes = TRUE OR global_no = TRUE) AND (global_option_id IS NULL);"
+            "SELECT id FROM poll_t WHERE (global_yes = TRUE OR global_no = TRUE OR global_abstain = TRUE) AND (global_option_id IS NULL);"
         )
         if entries := self.cursor.fetchall():
             errors.append(
-                "poll/global_yes or poll/global_no can be set to 'True' only if poll/global_option_id is defined.\n"
+                "poll/global_yes, poll/global_no and poll/global_abstain can be set to 'True' only if poll/global_option_id is defined.\n"
                 f"Affected poll ids: {[entry['id'] for entry in entries]}."
             )
 
@@ -299,11 +299,12 @@ class Migration(DiffMixin, BaseMigration):
         # Matching content_object_id for poll and option in motion polls
         self.execute_query("""
             SELECT DISTINCT(o.id)
-            FROM poll p
-            JOIN option o ON p.id = COALESCE(o.poll_id, o.used_as_global_option_in_poll_id)
+            FROM poll_t p
+            JOIN option_t o
+                ON o.poll_id = p.id
+                OR o.id = p.global_option_id
             WHERE (
                 p.content_object_id LIKE 'motion/%'
-                AND o.content_object_id LIKE 'motion/%'
                 AND p.content_object_id != o.content_object_id
             );
             """)
@@ -313,41 +314,46 @@ class Migration(DiffMixin, BaseMigration):
                 f"Affected option ids: {[entry['id'] for entry in entries]}."
             )
 
-        # One option and vote per single-option poll
+        # One not global option and vote per single-option poll
         self.execute_query("""
-            SELECT DISTINCT(p.id)
-            FROM poll p
-            JOIN option o ON p.id = COALESCE(o.poll_id, o.used_as_global_option_in_poll_id)
-            WHERE (
-                (
-                    p.content_object_id LIKE 'motion/%'
-                    OR (
-                        p.content_object_id LIKE 'assignment/%'
-                        AND o.content_object_id LIKE 'poll_candidate_list/%'
-                    )
+            SELECT p.id
+            FROM poll_t p
+            JOIN option_t o
+                ON o.poll_id = p.id
+                AND NOT EXISTS (
+                    SELECT 1
+                    FROM poll_t gop
+                    WHERE gop.global_option_id = o.id
                 )
-                AND CARDINALITY(p.option_ids) > 1
-            );
+            GROUP BY p.id, p.content_object_id
+            HAVING
+                COUNT(o.id) > 1
+                AND (
+                    p.content_object_id LIKE 'motion/%'
+                    OR COUNT(o.id) FILTER (
+                        WHERE o.content_object_id LIKE 'poll_candidate_list/%'
+                    ) > 0
+                );
             """)
         if entries := self.cursor.fetchall():
             errors.append(
-                "Only one option should exist when poll/content_object_id collection is 'motion' or poll/content_object_id collection is 'assignment' and option/content_object_id collection is 'poll_candidate_list'.\n"
+                "Only one not global option should exist when poll/content_object_id collection is 'motion' or option/content_object_id collection is 'poll_candidate_list'.\n"
                 f"Affected poll ids: {[entry['id'] for entry in entries]}."
             )
 
         self.execute_query("""
             SELECT array_agg(v.id ORDER BY v.id) AS ids
             FROM vote_t v
-            JOIN option o ON o.id = v.option_id
-            JOIN poll_t p ON p.id = COALESCE(o.poll_id, o.used_as_global_option_in_poll_id)
-            WHERE (
-                p.type != 'analog' AND (
-                    p.content_object_id LIKE 'motion/%'
-                    OR (
-                        p.content_object_id LIKE 'assignment/%'
-                        AND o.content_object_id LIKE 'poll_candidate_list/%'
-                    )
+            JOIN option_t o ON o.id = v.option_id
+            JOIN poll_t p
+                ON p.type != 'analog'
+                AND (
+                    p.id = o.poll_id
+                    OR p.global_option_id = o.id
                 )
+            WHERE (
+                p.content_object_id LIKE 'motion/%'
+                OR o.content_object_id LIKE 'poll_candidate_list/%'
             )
             GROUP BY o.poll_id, v.user_token
             HAVING COUNT(v.id) > 1;
@@ -362,13 +368,17 @@ class Migration(DiffMixin, BaseMigration):
         self.execute_query("""
             SELECT array_agg(v.id ORDER BY v.id) AS ids
             FROM vote_t v
-            JOIN option o ON o.id = v.option_id
-            JOIN poll p ON p.id = COALESCE(o.poll_id, o.used_as_global_option_in_poll_id)
-            GROUP BY o.poll_id, v.user_token
+            JOIN option_t o ON o.id = v.option_id
+            JOIN poll_t p
+                ON p.type != 'analog'
+                AND (
+                    p.id = o.poll_id
+                    OR p.global_option_id = o.id
+                )
+            GROUP BY p.id, v.user_token
             HAVING (
-                BOOL_AND(p.type != 'analog')
-                AND COUNT(v.id) > 1
-                AND BOOL_OR(o.used_as_global_option_in_poll_id IS NOT NULL)
+                COUNT(v.id) > 1
+                AND BOOL_OR(p.global_option_id = o.id)
             );
             """)
         if entries := self.cursor.fetchall():
@@ -385,16 +395,18 @@ class Migration(DiffMixin, BaseMigration):
         self.execute_query("""
             SELECT array_agg(v.id ORDER BY v.id) AS ids
             FROM vote_t v
-            JOIN option o ON o.id = v.option_id
-            JOIN poll_t p ON p.id = COALESCE(o.poll_id, o.used_as_global_option_in_poll_id)
+            JOIN option_t o ON o.id = v.option_id
+            JOIN poll_t p
+                ON p.type != 'analog'
+                AND (
+                    p.id = o.poll_id
+                    OR p.global_option_id = o.id
+                )
             WHERE (
-                p.type != 'analog' AND (
-                    p.content_object_id LIKE 'topic/%'
-                    OR(
-                        p.content_object_id LIKE 'assignment/%'
-                        AND o.content_object_id LIKE 'user/%'
-                        AND p.max_votes_per_option <= 1
-                    )
+                p.content_object_id LIKE 'topic/%'
+                OR(
+                    o.content_object_id LIKE 'user/%'
+                    AND p.max_votes_per_option <= 1
                 )
             )
             GROUP BY o.poll_id, v.user_token
@@ -408,19 +420,20 @@ class Migration(DiffMixin, BaseMigration):
 
         # Fields that get merged for multi-option polls have same values
         for column in ["user_id", "delegated_user_id"]:
+            # TODO: handle merged users
             self.execute_query(sql.SQL("""
                 SELECT array_agg(v.id ORDER BY v.id) AS ids
                 FROM vote_t v
-                JOIN option o ON o.id = v.option_id
-                JOIN poll_t p ON p.id = COALESCE(o.poll_id, o.used_as_global_option_in_poll_id)
-                WHERE (
-                    p.type != 'analog' AND (
-                        p.content_object_id LIKE 'topic/%'
-                        OR (
-                            p.content_object_id LIKE 'assignment/%'
-                            AND o.content_object_id LIKE 'user/%'
-                        )
+                JOIN option_t o ON o.id = v.option_id
+                JOIN poll_t p
+                    ON p.type != 'analog'
+                    AND (
+                        p.id = o.poll_id
+                        OR p.global_option_id = o.id
                     )
+                WHERE (
+                    p.content_object_id LIKE 'topic/%'
+                    OR o.content_object_id LIKE 'user/%'
                 )
                 GROUP BY o.poll_id, v.user_token
                 HAVING COUNT(DISTINCT(v.{column})) > 1;
@@ -769,27 +782,18 @@ class Migration(DiffMixin, BaseMigration):
                         THEN 'approval'
                     WHEN p.content_object_id LIKE 'topic/%'
                         THEN 'selection'
-                    ELSE
-                        CASE
-                            WHEN EXISTS (
-                                SELECT 1
-                                FROM option_m o
-                                WHERE o.poll_id = p.id
-                                AND o.content_object_id LIKE 'poll_candidate_list/%'
-                            )
-                                THEN 'approval'
-                            ELSE
-                                CASE
-                                    WHEN p.max_votes_per_option > 1
-                                        THEN 'rating_score'
-                                    ELSE
-                                        CASE
-                                            WHEN (p.pollmethod IN ('Y', 'N'))
-                                                THEN 'selection'
-                                            ELSE 'rating_approval'
-                                        END
-                                END
-                        END
+                    WHEN EXISTS (
+                        SELECT 1
+                        FROM option_m o
+                        WHERE o.poll_id = p.id
+                        AND o.content_object_id LIKE 'poll_candidate_list/%'
+                    )
+                        THEN 'approval'
+                    WHEN p.max_votes_per_option > 1
+                        THEN 'rating_score'
+                    WHEN (p.pollmethod IN ('Y', 'N'))
+                        THEN 'selection'
+                    ELSE 'rating_approval'
                 END;
                 """)
         self.execute_query("""
@@ -1280,7 +1284,7 @@ class Migration(DiffMixin, BaseMigration):
                                 ColumnDataSource(
                                     "allow_nota",
                                     value_sql=sql.SQL(
-                                        "(poll_m.global_option_id IS NOT NULL AND (p.global_yes = TRUE OR p.global_no = TRUE))"
+                                        "(poll_m.global_option_id IS NOT NULL AND (poll_m.global_yes = TRUE OR poll_m.global_no = TRUE))"
                                     ),
                                 ),
                                 ColumnDataSource(
@@ -1364,7 +1368,7 @@ class Migration(DiffMixin, BaseMigration):
                                 ColumnDataSource(
                                     "allow_nota",
                                     value_sql=sql.SQL(
-                                        "(poll_m.global_option_id IS NOT NULL AND (p.global_yes = TRUE OR p.global_no = TRUE))"
+                                        "(poll_m.global_option_id IS NOT NULL AND (poll_m.global_yes = TRUE OR poll_m.global_no = TRUE))"
                                     ),
                                 ),
                             ],
@@ -1419,22 +1423,23 @@ class Migration(DiffMixin, BaseMigration):
         option_filter_query: str | None = None,
     ) -> str | None:
         arguments: SqlArguments = []
+        table = f"{collection}_t"
 
         filter_: Filter = Not(FilterOperator(column, "in", allowed_values))
         if filter_operator:
             filter_ = And(filter_operator, filter_)
 
         query = sql.SQL(
-            "SELECT {table}.id FROM {table}{join_option} WHERE {poll_filter}{filter_query};"
+            "SELECT DISTINCT({table}.id) FROM {table}{join_option} WHERE {poll_filter}{filter_query};"
         ).format(
-            table=sql.Identifier(collection),
+            table=sql.Identifier(table),
             join_option=sql.SQL(
-                " LEFT JOIN option ON option.poll_id = poll.id"
+                " LEFT JOIN option_t ON option_t.poll_id = poll_t.id OR option_t.id = poll_t.global_option_id"
                 if option_filter_query
                 else ""
             ),
             poll_filter=self.build_filter_query(
-                filter_, arguments, collection, filter_condition_table_alias=collection
+                filter_, arguments, collection, filter_condition_table_alias=table
             ),
             filter_query=sql.SQL(
                 option_filter_query.replace("    ", "").replace("\n", " ")
@@ -1452,7 +1457,7 @@ class Migration(DiffMixin, BaseMigration):
                         "SELECT DISTINCT {column} FROM {table} WHERE id = ANY({ids});"
                     ).format(
                         column=sql.Identifier(column),
-                        table=sql.Identifier(collection),
+                        table=sql.Identifier(table),
                         ids=sql.Placeholder(),
                     ),
                     [ids],

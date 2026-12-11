@@ -1696,23 +1696,28 @@ class TestMigration104(BaseMigrationTestCase):
                 state="started",
             ),
             # ----- Incorrect onehundred_percent_base + (for selection polls) pollmethod
-            # Motion
+            # Motion (+ global option is not included to the single option check)
             **self._get_poll_data(
                 poll_id=3,
                 content_object_id="motion/1",
                 type_=type_,
                 onehundred_percent_base="Y",
+                extra_data={"global_option_id": 103, "global_abstain": True},
             ),
-            # Assignment with poll_candidate_list
+            **self._get_option_data(102, 3, "motion/1"),
+            **self._get_option_data(103, 3),
+            # Assignment with poll_candidate_list (+ global option is not included to the single option check)
             **get_assignment_data(),
             **self._get_poll_data(
                 poll_id=4,
                 content_object_id="assignment/1",
                 type_=type_,
                 onehundred_percent_base="N",
+                extra_data={"global_option_id": 104, "global_abstain": True},
             ),
             "poll_candidate_list/1": {"meeting_id": 1},
             **self._get_option_data(1, 4, "poll_candidate_list/1"),
+            **self._get_option_data(104, 4),
             # Topic
             **get_topic_data(),
             **self._get_poll_data(
@@ -1798,7 +1803,7 @@ class TestMigration104(BaseMigrationTestCase):
                 type_=type_,
                 extra_data={"global_option_id": 20},
             ),
-            **self._get_option_data(20, 3, "motion/1"),
+            **self._get_option_data(20, 2, "motion/1"),
             # (split-)vote for regular and global option
             **self._get_poll_data(
                 poll_id=14,
@@ -1918,15 +1923,15 @@ class TestMigration104(BaseMigrationTestCase):
             "Affected option ids: [6].\n\n"
             "Invalid option/text: can not be empty if collection of poll/content_object_id is 'topic'.\n"
             "Affected option ids: [8, 108].\n\n"
-            "poll/global_yes or poll/global_no can be set to 'True' only if poll/global_option_id is defined.\n"
+            "poll/global_yes, poll/global_no and poll/global_abstain can be set to 'True' only if poll/global_option_id is defined.\n"
             "Affected poll ids: [12].\n\n"
             "option/used_as_global_option_in_poll_id must be equal to option/poll_id or Null.\n"
             "Affected option ids: [20].\n\n"
         )
         expected_errors += (
             "poll and option content_object_id must match for the motion polls.\n"
-            "Affected option ids: [36].\n\n"
-            "Only one option should exist when poll/content_object_id collection is 'motion' or poll/content_object_id collection is 'assignment' and option/content_object_id collection is 'poll_candidate_list'.\n"
+            "Affected option ids: [5, 36, 151].\n\n"
+            "Only one not global option should exist when poll/content_object_id collection is 'motion' or option/content_object_id collection is 'poll_candidate_list'.\n"
             "Affected poll ids: [9, 15, 16].\n\n"
         )
         if not is_analog_poll:
