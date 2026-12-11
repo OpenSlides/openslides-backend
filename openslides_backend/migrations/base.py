@@ -533,7 +533,7 @@ class BaseMigration:
         table_name = f"{collection}_t"
 
         self.execute_query(f"SELECT MAX(id) FROM {table_name};")
-        if (result := self.cursor.fetchall()) and (maximum := result[0]["max"]) > 1:
+        if (result := self.cursor.fetchone()) and (maximum := result.get("max", 0)) > 1:
             self.execute_query(f"SELECT setval('{table_name}_id_seq', {maximum});")
 
     # -- Helpers for intermediate data generation --

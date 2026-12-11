@@ -381,8 +381,8 @@ class BaseMigrationTestCase(TestCase):
             with conn.cursor() as curs:
                 if result := curs.execute(
                     f"SELECT migration_state FROM version WHERE migration_index = {self.migration_number};"
-                ).fetchall():
-                    return result[0]["migration_state"]
+                ).fetchone():
+                    return result["migration_state"]
         return None
 
     def wait_for_migration_thread(self, for_seconds: int) -> None:
