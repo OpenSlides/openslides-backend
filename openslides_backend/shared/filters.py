@@ -274,7 +274,7 @@ class BaseSqlQueryHelper:
                 arguments += [filter_.value]
             return condition
         else:
-            raise BadCodingException("Invalid filter type")
+            raise BadCodingException(f"Invalid filter type: {type(filter_).__name__}")
 
     @classmethod
     def get_array_type(cls, collection: str, field: str, *args: Any) -> sql.Composable:

@@ -59,7 +59,9 @@ class TableRef:
             return self.table_name == other.table_name
         if isinstance(other, str):
             return self.table_name == other
-        raise BadCodingException(f"Can not compare TableRef object and {type(other)}.")
+        raise BadCodingException(
+            f"Can not compare TableRef object and {type(other).__name__}."
+        )
 
     def __hash__(self) -> int:
         return hash(self.table_name)
@@ -465,54 +467,46 @@ class ValuesSource:
     _match_nulls: bool | None = field(init=False, default=None)
 
     def __post_init__(self) -> None:
-        errors = []
         if not self.rows:
-            errors.append("'rows' must not be empty.")
-        elif [row for row in self.rows if not row]:
-            errors.append("'rows' must not contain empty dicts.")
+            raise BadCodingException("'rows' must not be empty.")
+        if any(not row for row in self.rows):
+            raise BadCodingException("'rows' must not contain empty dicts.")
         if not self.join_on_columns:
-            errors.append("'join_on_columns' must not be empty.")
-        if errors:
-            raise BadCodingException("\n".join(errors))
+            raise BadCodingException("'join_on_columns' must not be empty.")
 
         values_columns_set = set(self.values_columns)
         join_on_columns_set = set(self.join_on_columns)
         if len(self.join_on_columns) != len(join_on_columns_set):
-            errors.append("'join_on_columns' must not contain duplicates.")
+            raise BadCodingException("'join_on_columns' must not contain duplicates.")
 
         if values_columns_set == join_on_columns_set:
-            errors.append(
+            raise BadCodingException(
                 "Dictionaries from 'rows' must contain columns "
                 "other than 'join_on_columns'."
             )
         elif not join_on_columns_set.issubset(values_columns_set):
-            errors.append(
+            raise BadCodingException(
                 "Dictionaries from 'rows' must include all the "
                 "columns names from 'join_on_columns'."
             )
 
-        if not all(set(row) == values_columns_set for row in self.rows[1:]):
-            errors.append("All dictionaries in 'values_map' must have the same keys.")
-
-        join_columns_values = {
-            column: [row[column] for row in self.rows]
-            for column in self.join_on_columns
-        }
-        if columns_with_duplicates := [
-            column
-            for column, values in join_columns_values.items()
-            if len(values) != len(set(values))
-        ]:
-            errors.append(
-                f"Columns {columns_with_duplicates} from 'join_on_columns' contain duplicates."
-            )
-        if errors:
-            raise BadCodingException("\n".join(errors))
-        object.__setattr__(
-            self,
-            "_match_nulls",
-            any([None in values for values in join_columns_values.values()]),
-        )
+        seen: dict[str, set[str]] = {column: set() for column in self.join_on_columns}
+        match_nulls = False
+        for row in self.rows:
+            if set(row) != values_columns_set:
+                raise BadCodingException(
+                    "All dictionaries in 'values_map' must have the same keys."
+                )
+            for column in self.join_on_columns:
+                value = row[column]
+                if value in seen[column]:
+                    raise BadCodingException(
+                        f"Column {column} from 'join_on_columns' contains duplicates."
+                    )
+                seen[column].add(value)
+                if value is None:
+                    match_nulls = True
+        object.__setattr__(self, "_match_nulls", match_nulls)
 
     def column_alias(self, column_name: str) -> Column:
         """
