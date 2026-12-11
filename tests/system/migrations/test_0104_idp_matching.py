@@ -12,13 +12,13 @@ from .test_0102_consultation_sequence_setting import (
 )
 
 
-class TestMigration103(BaseMigrationTestCase):
-    migration_number = 103
+class TestMigration104(BaseMigrationTestCase):
+    migration_number = 104
 
     def get_find_fk_constraint_name_condition(self, field_data: AssertFieldData) -> str:
         return get_fk_constraint_name_condition(field_data)
 
-    def test_0103(self) -> None:
+    def test_0104(self) -> None:
         self.set_up_organization()
         self.create_entries(get_meeting_data())
         manager = self.create_migration_manager()

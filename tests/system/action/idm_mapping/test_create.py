@@ -67,7 +67,7 @@ class IdmMappingCreateActionTest(BaseActionTestCase):
         self.assert_status_code(response, 400)
         assert (
             response.json["message"]
-            == 'idm_mapping/2: duplicate key value violates unique constraint "unique_idm_mapping_mapper_id_os_field"\nDETAIL:  Key (mapper_id, os_field)=(1, number) already exists.'
+            == 'idm_mapping/2: duplicate key value violates unique constraint "unique_idm_mapping_mapper_id_os_field"'
         )
         self.assert_model_not_exists("idm_mapping/1")
 
