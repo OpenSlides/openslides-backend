@@ -598,6 +598,7 @@ class IdmMapper(Model):
 class IdmMapping(Model):
     collection = "idm_mapping"
     verbose_name = "idm mapping"
+    unique_together_fields = ["mapper_id, os_field"]
 
     id = fields.IntegerField(required=True, constant=True)
     idm_field = fields.CharField(required=True)
