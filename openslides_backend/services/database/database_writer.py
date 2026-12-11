@@ -13,6 +13,7 @@ from psycopg.errors import (
     InterfaceError,
     NotNullViolation,
     ProgrammingError,
+    SerializationFailure,
     StringDataRightTruncation,
     SyntaxError,
     UndefinedColumn,
@@ -33,12 +34,11 @@ from openslides_backend.services.postgresql.db_connection_handling import (
 from openslides_backend.shared.exceptions import (
     BadCodingException,
     DatabaseException,
+    DatabaseInternalException,
     InvalidData,
     InvalidFormat,
     ModelDoesNotExist,
     ModelExists,
-    ModelLocked,
-    RelationException,
 )
 from openslides_backend.shared.interfaces.event import (
     Event,
@@ -91,7 +91,9 @@ class DatabaseWriter(SqlQueryHelper):
             for write_request in self.write_requests:
                 with make_span(self.env, "write with database context"):
 
-                    results = self.write_events(write_request.events)
+                    results = self.write_events(
+                        write_request.events, write_request.defer_constraints
+                    )
                     for fqid, model in results.items():
                         modified_models[fqid].update(model)
 
@@ -101,8 +103,7 @@ class DatabaseWriter(SqlQueryHelper):
         return type(event).__name__.replace("Request", "").replace("Event", "").upper()
 
     def write_events(
-        self,
-        events: list[Event],
+        self, events: list[Event], defer_constraints: list[str] | None
     ) -> dict[FullQualifiedId, dict[str, Any]]:
         if not events:
             raise BadCodingException("Events are needed.")
@@ -134,7 +135,9 @@ class DatabaseWriter(SqlQueryHelper):
                     models_created_or_updated[fqid] = data
                 case EventType.Update:
                     assert id_
-                    fqid, data = self.update_model(event, collection, id_)
+                    fqid, data = self.update_model(
+                        event, collection, id_, defer_constraints
+                    )
                     models_created_or_updated[fqid].update(data)
                 case EventType.Delete:
                     assert id_
@@ -190,7 +193,11 @@ class DatabaseWriter(SqlQueryHelper):
         )
 
     def update_model(
-        self, event: Event, collection: Collection, id_: Id
+        self,
+        event: Event,
+        collection: Collection,
+        id_: Id,
+        defer_constraints: list[str] | None = None,
     ) -> tuple[FullQualifiedId, dict[str, Any]]:
         table = sql.Identifier(f"{collection}_t")
         statement = sql.SQL("""
@@ -275,7 +282,12 @@ class DatabaseWriter(SqlQueryHelper):
             collection,
             id_,
         ), self.execute_sql(
-            statement, arguments, collection, id_, return_fields=event_return_fields
+            statement,
+            arguments,
+            collection,
+            id_,
+            return_fields=event_return_fields,
+            defer_constraints=defer_constraints,
         )
 
     def is_primary_nm_relation(self, field: Field) -> bool:
@@ -475,6 +487,7 @@ class DatabaseWriter(SqlQueryHelper):
         collection: Collection,
         target_id: Id | None,
         return_fields: list[str] | None = ["id"],
+        defer_constraints: list[str] | None = None,
     ) -> dict[str, Any]:
         """
         Used for write events; except for those parts writing on intermediate tables.
@@ -488,6 +501,9 @@ class DatabaseWriter(SqlQueryHelper):
         error_fqid = fqid_from_collection_and_id(collection, target_id or 0)
         try:
             with self.connection.cursor() as curs:
+                if defer_constraints:
+                    for constraint in defer_constraints:
+                        curs.execute(f"SET CONSTRAINTS {constraint} DEFERRED;")
                 curs.execute(statement, arguments)
                 if return_fields:
                     result = curs.fetchone()
@@ -495,57 +511,64 @@ class DatabaseWriter(SqlQueryHelper):
                         assert target_id  # we will never reach here with delete or update events being None on id
                         raise ModelDoesNotExist(error_fqid)
                     return result
-        except DeadlockDetected as e:
-            raise DatabaseException(f"{e}")
+        except DatabaseException as e:
+            raise e
         except InFailedSqlTransaction as e:
+            self.logger.error(str(e))
             raise BadCodingException(
-                f"Tried to set {error_fqid} in an already broken transaction: {e}"
-            )
+                f"Tried to set {error_fqid} in an already broken transaction."
+            ) from e
         except UniqueViolation as e:
+            self.logger.error(str(e))
             if "duplicate key value violates unique constraint" in e.args[0]:
                 if "Key (id)" in e.args[0]:
-                    raise ModelExists(error_fqid)
+                    raise ModelExists(error_fqid) from e
                 elif "," not in e.args[0]:
                     model = model_registry[collection]
                     key = e.args[0].split(")=")[0].split("(")[1]
                     value = e.args[0].split("=(")[1].split(")")[0]
                     field = model.try_get_field(key)
                     value = f"'{value}'" if type(field) is CharField else value
-                    raise RelationException(
+                    raise InvalidData(
                         f"{error_fqid}: {model_registry[collection].verbose_name.capitalize()} with {key} {value} already exists."
-                    )
-                else:
-                    raise RelationException(f"{error_fqid}: {e}")
+                    ) from e
+            raise InvalidData(f"{error_fqid}: {e.args[0].split('\n')[0]}") from e
         except NotNullViolation as e:
+            self.logger.error(str(e))
             column = e.args[0].split('"')[1]
             raise BadCodingException(
                 f"Missing fields '{column}' in '{error_fqid}'. Ooopsy Daisy! {e}"
-            )
+            ) from e
         except GeneratedAlways as e:
+            self.logger.error(str(e))
             raise BadCodingException(
-                f"Used a field that must only be generated by the database: {e}"
-            )
+                "Used a field that must only be generated by the database."
+            ) from e
         except UndefinedColumn as e:
+            self.logger.error(str(e))
             column = e.args[0].split('"')[1]
             raise InvalidFormat(
-                f"Field '{column}' does not exist in collection '{collection}': {e}"
-            )
+                f"Field '{column}' does not exist in collection '{collection}'."
+            ) from e
         except UndefinedTable as e:
+            self.logger.error(str(e))
             table = e.args[0].split('"')[1]
             if table.startswith(("gm_", "nm_")):
                 raise InvalidFormat(
-                    f"Intermediate table '{table}' does not exist for collection: '{collection}': {e}"
-                )
+                    f"Intermediate table '{table}' does not exist for collection: '{collection}'."
+                ) from e
             else:
                 raise InvalidFormat(
-                    f"Collection '{collection}' does not exist in the database: {e}"
-                )
+                    f"Collection '{collection}' does not exist in the database."
+                ) from e
         except DatatypeMismatch as e:
+            self.logger.error(str(e))
             column = e.args[0].split('"')[1]
             raise InvalidFormat(
                 f"Invalid data type for '{column}' in {error_fqid}. {e}"
-            )
+            ) from e
         except CheckViolation as e:
+            self.logger.error(str(e))
             _, table, _, constraint_name, *_ = e.args[0].split('"')
             # Fetch the generated constraint from the initially applied schema.
             in_table_block = False
@@ -569,37 +592,51 @@ class DatabaseWriter(SqlQueryHelper):
                 if "UPDATE " not in statement.as_string()
                 else statement.as_string().split("SET\n")[1].split("WHERE\n")[0].strip()
             )
-            raise InvalidFormat(f"""{e.args[0]}
+            raise InvalidFormat(
+                f"""{e.args[0] if self.env.is_dev_mode() else ""}
         Violating data formatting or other constraints for fqid '{fqid_from_collection_and_id(collection, target_id or 0)}'
-        The psycopg arguments are: {arguments}
+        {"The psycopg arguments are: " + str(arguments) if self.env.is_dev_mode() else ""}
         The fields are: {fields}
         The constraint from the relational schema:
-        {constraint}        The postgres statement: {real_statement.query.decode()}""")
+        {constraint}        The postgres statement: {real_statement.query.decode()}"""
+            ) from e
         except ProgrammingError as e:
+            self.logger.error(str(e))
             if "Constant value constraint violated for " in e.args[0]:
-                raise InvalidFormat(e.args[0])
-            raise InvalidFormat(f"Invalid data for '{error_fqid}': {e}")
+                raise InvalidFormat(e.args[0]) from e
+            raise InvalidFormat(f"Invalid data for '{error_fqid}'.") from e
         except StringDataRightTruncation as e:
+            self.logger.error(str(e))
             raise InvalidData(
                 f"Invalid data passed in '{error_fqid}':\n\n{statement} \n\n{arguments} \n\n{e.args}"
-            )
+            ) from e
         except SyntaxError as e:
+            self.logger.error(str(e))
             if 'syntax error at or near "WHERE"' in e.args[0]:
                 raise ModelDoesNotExist(
                     fqid_from_collection_and_id(collection, target_id or 0)
-                )
+                ) from e
             else:
                 raise e
+        except DeadlockDetected as e:
+            self.logger.error(str(e))
+            raise DatabaseInternalException(f"{e}") from e
+        except SerializationFailure as e:
+            self.logger.error(str(e))
+            raise DatabaseInternalException("SerializationFailure") from e
         except DatabaseError as e:
-            raise DatabaseException(f"Psycopg encountered a new problem: {e}")
+            self.logger.error(str(e))
+            raise DatabaseException("Psycopg encountered a new problem.") from e
         except InterfaceError as e:
+            self.logger.error(str(e))
             raise DatabaseException(
-                f"The user encountered a new problem with psycopg: {e}"
-            )
+                "The user encountered a new problem with psycopg."
+            ) from e
         except Exception as e:
-            raise e
-            raise ModelLocked(f"Model ... is locked on fields .... {e}\
-                This is not the end. There will be more next episode. To be continued.")
+            self.logger.error(str(e))
+            raise DatabaseException("Unexpected error writing to database.") from e
+            # raise ModelLocked(f"Model ... is locked on fields .... {e}\
+            #     This is not the end. There will be more next episode. To be continued.")
 
         return {}
 

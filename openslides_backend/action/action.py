@@ -441,6 +441,7 @@ class Action(BaseServiceProvider, metaclass=SchemaProvider):
                 self.apply_event(event)
                 events_by_type[event["type"]].append(event)
             information = self.get_full_history_information()
+            write_request.defer_constraints = self.get_defer_constraints()
             if self.is_sub_call:
                 write_request.information = information
             elif information:
@@ -772,6 +773,17 @@ class Action(BaseServiceProvider, metaclass=SchemaProvider):
         """
         Returns a function that allows post-editing the action result
         with the return data from the database writer.
+        """
+        return None
+
+    def get_defer_constraints(self) -> list[str] | None:
+        """
+        Returns a list of contraints that should be deferred in the transaction.
+        Can be used for unique indexes on:
+            - simple fields
+            - multiple fields (unique_together and unique_together_strict)
+            - relation to relation
+            - generic-relation to relation
         """
         return None
 

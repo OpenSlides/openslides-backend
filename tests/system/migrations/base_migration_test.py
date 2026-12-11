@@ -409,6 +409,40 @@ class BaseMigrationTestCase(TestCase):
     ) -> None:
         assert not self.get_trigger_exists(curs, trigger_name)
 
+    def get_table_constraint_exists(
+        self, curs: Cursor[DictRow], constraint_name: str
+    ) -> bool:
+        return cast(
+            dict[str, Any],
+            curs.execute(
+                f"SELECT EXISTS(SELECT 1 FROM information_schema.table_constraints WHERE constraint_name = '{constraint_name}') AS exists;"
+            ).fetchone(),
+        )["exists"]
+
+    def assert_table_constraint_exists(
+        self, curs: Cursor[DictRow], constraint_name: str
+    ) -> None:
+        assert self.get_table_constraint_exists(curs, constraint_name)
+
+    def assert_table_constraint_not_exists(
+        self, curs: Cursor[DictRow], constraint_name: str
+    ) -> None:
+        assert not self.get_table_constraint_exists(curs, constraint_name)
+
+    def get_index_exists(self, curs: Cursor[DictRow], index_name: str) -> bool:
+        return cast(
+            dict[str, Any],
+            curs.execute(
+                f"SELECT EXISTS(SELECT 1 FROM pg_indexes WHERE indexname = '{index_name}') AS exists;"
+            ).fetchone(),
+        )["exists"]
+
+    def assert_index_exists(self, curs: Cursor[DictRow], index_name: str) -> None:
+        assert self.get_index_exists(curs, index_name)
+
+    def assert_index_not_exists(self, curs: Cursor[DictRow], index_name: str) -> None:
+        assert not self.get_index_exists(curs, index_name)
+
     def assert_content_not_none(
         self,
         cur: Cursor[DictRow],
