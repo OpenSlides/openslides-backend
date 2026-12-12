@@ -129,13 +129,18 @@ class SourceTable:
     Base dataclass listing the methods for interacting with the source table.
     """
 
-    filter_source_table: Filter | None = None
-
     @property
     def table_ref(self) -> TableRef:
         """
         Re-define in the child dataclass to define the table that should
         serve as the data source.
+        """
+        raise NotImplementedError()
+
+    @property
+    def filter_source_table(self) -> Filter | None:
+        """
+        Re-define in the child dataclass to define filters to be applied to table_ref.
         """
         raise NotImplementedError()
 
@@ -146,33 +151,41 @@ class JoinedTable(SourceTable):
     Describes how a table should be joined to other tables:
         right_table - definition of a joined source table
         join_on - columns mappings between the joined table and related left table(s)
-        filter_source_table - optional filter applied to the joined table
+        filter_right_table - optional filter applied to the joined table
     """
 
     right_table: TableRef
     join_on: list[JoinOn]
-    filter_source_table: Filter | None = None
+    filter_right_table: Filter | None = None
     join_type: JoinType = "inner"
 
     @property
     def table_ref(self) -> TableRef:
         return self.right_table
 
+    @property
+    def filter_source_table(self) -> Filter | None:
+        return self.filter_right_table
+
 
 @dataclass(frozen=True)
 class FromTable(SourceTable):
     """
     Describes the main source table for data copying:
-        table - definition of a source table
-        filter - optional filter applied to the table
+        source_table - definition of a source table
+        filter_from_table - optional filter applied to the table
     """
 
     source_table: TableRef
-    filter_source_table: Filter | None = None
+    filter_from_table: Filter | None = None
 
     @property
     def table_ref(self) -> TableRef:
         return self.source_table
+
+    @property
+    def filter_source_table(self) -> Filter | None:
+        return self.filter_from_table
 
 
 @dataclass(frozen=True)
