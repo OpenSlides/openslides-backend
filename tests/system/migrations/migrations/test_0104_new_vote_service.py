@@ -757,6 +757,7 @@ class TestMigration104(BaseMigrationTestCase):
                 "meeting_poll_setting": {
                     1: {
                         "enable_live_voting": True,
+                        "enable_majorities": True,
                         "allow_live_voting": True,
                         "sort_result_by_votes": False,
                         "enable_cumulative_voting": True,
@@ -771,6 +772,7 @@ class TestMigration104(BaseMigrationTestCase):
                     },
                     2: {
                         "enable_live_voting": True,
+                        "enable_majorities": True,
                         "allow_live_voting": True,
                         "method": "approval.yes_no_abstain",
                         "visibility": "open",
@@ -783,6 +785,7 @@ class TestMigration104(BaseMigrationTestCase):
                     },
                     3: {
                         "enable_live_voting": True,
+                        "enable_majorities": True,
                         "allow_live_voting": True,
                         "sort_result_by_votes": False,
                         "method": "selection.yes",
