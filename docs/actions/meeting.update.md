@@ -149,6 +149,7 @@
     assignment_poll_setting_group_ids: Id[];
     assignment_poll_setting_enable_cumulative_voting: boolean;
     assignment_poll_setting_enable_live_voting: boolean;
+    assignment_poll_setting_enable_majorities: boolean;
     assignment_poll_setting_enable_max_options_limit: boolean;
     assignment_poll_setting_enable_max_yes_votes: boolean;
     assignment_poll_setting_method: string;
@@ -161,6 +162,7 @@
     motion_poll_setting_group_ids: Id[];
     motion_poll_setting_enable_cumulative_voting: boolean;
     motion_poll_setting_enable_live_voting: boolean;
+    motion_poll_setting_enable_enable_majorities: boolean;
     motion_poll_setting_enable_max_options_limit: boolean;
     motion_poll_setting_enable_max_yes_votes: boolean;
     motion_poll_setting_method: string;
@@ -173,6 +175,7 @@
     topic_poll_setting_group_ids: Id[];
     topic_poll_setting_enable_cumulative_voting: boolean;
     topic_poll_setting_enable_live_voting: boolean;
+    topic_poll_setting_enable_enable_majorities: boolean;
     topic_poll_setting_enable_max_options_limit: boolean;
     topic_poll_setting_enable_max_yes_votes: boolean;
     topic_poll_setting_method: string;

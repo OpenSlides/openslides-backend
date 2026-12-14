@@ -27,6 +27,7 @@ class MeetingPollSettingCreate(CreateAction):
             "group_ids",
             "enable_cumulative_voting",
             "enable_live_voting",
+            "enable_majorities",
             "enable_max_options_limit",
             "enable_max_yes_votes",
             "method",

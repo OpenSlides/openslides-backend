@@ -76,6 +76,7 @@ class MeetingSettingsSystemTest(BaseActionTestCase):
             "group_ids": [1],
             "allow_live_voting": True,
             "enable_live_voting": True,
+            "enable_majorities": True,
             "enable_max_options_limit": True,
             "enable_max_yes_votes": True,
             "method": Poll.METHOD_RATING_APPROVAL_YN,
