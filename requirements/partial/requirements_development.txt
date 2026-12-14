@@ -1,6 +1,6 @@
 aiosmtpd==1.4.6
 autoflake==2.4.0
-black==26.10.1
+black==26.12.0
 debugpy==1.8.22
 flake8==7.5.0
 isort==9.0.2
