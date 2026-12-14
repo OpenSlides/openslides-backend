@@ -1403,6 +1403,7 @@ class MeetingPollSetting(Model, MeetingPollSettingModelMixin):
     id = fields.IntegerField(required=True, constant=True)
     sort_result_by_votes = fields.BooleanField(default=True)
     allow_live_voting = fields.BooleanField(default=False)
+    enable_majorities = fields.BooleanField(default=True)
     enable_max_yes_votes = fields.BooleanField(default=False)
     enable_cumulative_voting = fields.BooleanField(default=False)
     enable_max_options_limit = fields.BooleanField(default=False)

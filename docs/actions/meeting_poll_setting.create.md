@@ -14,6 +14,7 @@
     group_ids: Id[];
     enable_cumulative_voting: boolean;
     enable_live_voting: boolean;
+    enable_majorities: boolean;
     enable_max_options_limit: boolean;
     enable_max_yes_votes: boolean;
     method: string;

@@ -598,6 +598,7 @@
         "enable_live_voting": false,
         "enable_cumulative_voting": false,
         "enable_max_options_limit": false,
+        "enable_majorities": false,
         "enable_max_yes_votes": false,
         "method": "rating_approval.yes_no",
         "required_majority": "no_majority"
@@ -614,6 +615,7 @@
         "enable_live_voting": false,
         "enable_cumulative_voting": false,
         "enable_max_options_limit": false,
+        "enable_majorities": false,
         "enable_max_yes_votes": false,
         "method": "approval.yes_no_abstain",
         "required_majority": "two_third_majority"
@@ -630,6 +632,7 @@
         "enable_live_voting": false,
         "enable_cumulative_voting": false,
         "enable_max_options_limit": false,
+        "enable_majorities": false,
         "enable_max_yes_votes": false,
         "method": "selection.no",
         "required_majority": "absolute_majority"
