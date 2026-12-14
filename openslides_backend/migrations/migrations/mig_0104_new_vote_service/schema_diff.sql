@@ -95,6 +95,8 @@ CREATE TABLE meeting_poll_setting_t (
         CONSTRAINT default_meeting_poll_setting_sort_result_by_votes DEFAULT True,
     allow_live_voting boolean
         CONSTRAINT default_meeting_poll_setting_allow_live_voting DEFAULT False,
+    enable_majorities boolean
+        CONSTRAINT default_meeting_poll_setting_enable_majorities DEFAULT True,
     enable_max_yes_votes boolean
         CONSTRAINT default_meeting_poll_setting_enable_max_yes_votes DEFAULT False,
     enable_cumulative_voting boolean
@@ -127,7 +129,7 @@ CREATE TABLE poll_ballot_t (
     poll_id integer
         CONSTRAINT required_poll_ballot_poll_id NOT NULL,
     poll_ballot_user_id integer
-        CONSTRAINT unique_poll_ballot_poll_ballot_user_id UNIQUE
+        CONSTRAINT unique_poll_ballot_poll_ballot_user_id UNIQUE DEFERRABLE
 );
 
 
@@ -139,7 +141,7 @@ CREATE TABLE poll_ballot_user_t (
         CONSTRAINT required_poll_ballot_user_poll_id NOT NULL,
     acting_meeting_user_id integer,
     represented_meeting_user_id integer,
-    CONSTRAINT unique_poll_ballot_user_poll_id_represented_meeting_user_id UNIQUE (poll_id, represented_meeting_user_id)
+    CONSTRAINT unique_poll_ballot_user_poll_id_represented_meeting_user_id UNIQUE (poll_id, represented_meeting_user_id) DEFERRABLE
 );
 
 
@@ -202,7 +204,7 @@ CREATE TABLE poll_config_rating_score_t (
 
 
 
-CREATE TYPE enum_poll_config_selection_onehundred_percent_base AS ENUM ('no_general', 'valid', 'cast', 'entitled', 'entitled_present', 'disabled');
+CREATE TYPE enum_poll_config_selection_onehundred_percent_base AS ENUM ('no_general', 'no_nota', 'no_empty', 'valid', 'cast', 'entitled', 'entitled_present', 'disabled');
 
 
 CREATE TABLE poll_config_selection_t (
@@ -240,9 +242,12 @@ CREATE TABLE poll_entitled_user_t (
     poll_id integer
         CONSTRAINT required_poll_entitled_user_poll_id NOT NULL,
     meeting_user_id integer,
+    delegated_meeting_user_id integer,
     present boolean
         CONSTRAINT required_poll_entitled_user_present NOT NULL,
-    CONSTRAINT unique_poll_entitled_user_poll_id_meeting_user_id UNIQUE (poll_id, meeting_user_id)
+    original_meeting_user_id integer,
+    original_delegated_meeting_user_id integer,
+    CONSTRAINT unique_poll_entitled_user_poll_id_meeting_user_id UNIQUE (poll_id, meeting_user_id) DEFERRABLE
 );
 
 
@@ -268,28 +273,28 @@ ALTER TABLE meeting_t
     ADD COLUMN users_vote_delegations_max_amount integer
         CONSTRAINT default_meeting_users_vote_delegations_max_amount DEFAULT 1,
     ADD COLUMN assignment_poll_config_id integer
-        CONSTRAINT unique_meeting_assignment_poll_config_id UNIQUE,
+        CONSTRAINT unique_meeting_assignment_poll_config_id UNIQUE DEFERRABLE,
     ADD COLUMN motion_poll_config_id integer
-        CONSTRAINT unique_meeting_motion_poll_config_id UNIQUE,
+        CONSTRAINT unique_meeting_motion_poll_config_id UNIQUE DEFERRABLE,
     ADD COLUMN topic_poll_config_id integer
-        CONSTRAINT unique_meeting_topic_poll_config_id UNIQUE;
+        CONSTRAINT unique_meeting_topic_poll_config_id UNIQUE DEFERRABLE;
 
 ALTER TABLE poll_t
     ADD COLUMN config_id varchar(100),
     ADD COLUMN config_id_poll_config_approval_id integer
-        CONSTRAINT unique_poll_config_id_poll_config_approval_id UNIQUE
+        CONSTRAINT unique_poll_config_id_poll_config_approval_id UNIQUE DEFERRABLE
         CONSTRAINT generated_always_as_poll_config_id_poll_config_approval_id GENERATED ALWAYS AS (CASE WHEN split_part(config_id, '/', 1) = 'poll_config_approval' THEN cast(split_part(config_id, '/', 2) AS INTEGER) ELSE null END) STORED,
     ADD COLUMN config_id_poll_config_selection_id integer
-        CONSTRAINT unique_poll_config_id_poll_config_selection_id UNIQUE
+        CONSTRAINT unique_poll_config_id_poll_config_selection_id UNIQUE DEFERRABLE
         CONSTRAINT generated_always_as_poll_config_id_poll_config_selection_id GENERATED ALWAYS AS (CASE WHEN split_part(config_id, '/', 1) = 'poll_config_selection' THEN cast(split_part(config_id, '/', 2) AS INTEGER) ELSE null END) STORED,
     ADD COLUMN config_id_poll_config_rating_score_id integer
-        CONSTRAINT unique_poll_config_id_poll_config_rating_score_id UNIQUE
+        CONSTRAINT unique_poll_config_id_poll_config_rating_score_id UNIQUE DEFERRABLE
         CONSTRAINT generated_always_as_poll_config_id_poll_config_rating_score_id GENERATED ALWAYS AS (CASE WHEN split_part(config_id, '/', 1) = 'poll_config_rating_score' THEN cast(split_part(config_id, '/', 2) AS INTEGER) ELSE null END) STORED,
     ADD COLUMN config_id_poll_config_rating_approval_id integer
-        CONSTRAINT unique_poll_config_id_poll_config_rating_approval_id UNIQUE
+        CONSTRAINT unique_poll_config_id_poll_config_rating_approval_id UNIQUE DEFERRABLE
         CONSTRAINT generated_always_as_poll_config_id_poll_config_rating_ap5cb0e6b GENERATED ALWAYS AS (CASE WHEN split_part(config_id, '/', 1) = 'poll_config_rating_approval' THEN cast(split_part(config_id, '/', 2) AS INTEGER) ELSE null END) STORED,
     ADD COLUMN config_id_poll_config_stv_scottish_id integer
-        CONSTRAINT unique_poll_config_id_poll_config_stv_scottish_id UNIQUE
+        CONSTRAINT unique_poll_config_id_poll_config_stv_scottish_id UNIQUE DEFERRABLE
         CONSTRAINT generated_always_as_poll_config_id_poll_config_stv_scottish_id GENERATED ALWAYS AS (CASE WHEN split_part(config_id, '/', 1) = 'poll_config_stv_scottish' THEN cast(split_part(config_id, '/', 2) AS INTEGER) ELSE null END) STORED,
     ADD CONSTRAINT valid_poll_config_id_part1 CHECK (split_part(config_id, '/', 1) IN ('poll_config_approval','poll_config_selection','poll_config_rating_score','poll_config_rating_approval','poll_config_stv_scottish')),
     ADD COLUMN visibility enum_poll_visibility,
@@ -322,7 +327,6 @@ DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION notify_transaction_e
 ALTER TABLE poll_ballot_t ADD CONSTRAINT fk_poll_ballot_t_poll_id_poll_t_id FOREIGN KEY(poll_id) REFERENCES poll_t(id) INITIALLY DEFERRED;
 CREATE INDEX idx_poll_ballot_t_poll_id ON poll_ballot_t (poll_id);
 ALTER TABLE poll_ballot_t ADD CONSTRAINT fk_poll_ballot_t_poll_ballot_user_id_poll_ballot_user_t_id FOREIGN KEY(poll_ballot_user_id) REFERENCES poll_ballot_user_t(id) INITIALLY DEFERRED;
-CREATE INDEX idx_poll_ballot_t_poll_ballot_user_id ON poll_ballot_t (poll_ballot_user_id);
 
 
 -- definition trigger prevent_updates for poll_ballot.weight
@@ -445,13 +449,22 @@ ALTER TABLE poll_entitled_user_t ADD CONSTRAINT fk_poll_entitled_user_t_poll_id_
 CREATE INDEX idx_poll_entitled_user_t_poll_id ON poll_entitled_user_t (poll_id);
 ALTER TABLE poll_entitled_user_t ADD CONSTRAINT fk_poll_entitled_user_t_meeting_user_id_meeting_user_t_id FOREIGN KEY(meeting_user_id) REFERENCES meeting_user_t(id) INITIALLY DEFERRED;
 CREATE INDEX idx_poll_entitled_user_t_meeting_user_id ON poll_entitled_user_t (meeting_user_id);
+ALTER TABLE poll_entitled_user_t ADD CONSTRAINT fk_poll_entitled_user_t_delegated_meeting_user_id_meetina8ab600 FOREIGN KEY(delegated_meeting_user_id) REFERENCES meeting_user_t(id) INITIALLY DEFERRED;
+CREATE INDEX idx_poll_entitled_user_t_delegated_meeting_user_id ON poll_entitled_user_t (delegated_meeting_user_id);
 
+
+-- definition trigger prevent_updates for poll_entitled_user.poll_id
+CREATE TRIGGER tr_constant_poll_entitled_user_poll_id BEFORE UPDATE OF poll_id ON poll_entitled_user_t
+FOR EACH ROW EXECUTE FUNCTION prevent_updates('poll_entitled_user', 'poll_id');
 -- notify trigger for poll_entitled_user_t.poll_id
 CREATE TRIGGER tr_log_poll_entitled_user_poll_id AFTER INSERT OR UPDATE OF poll_id OR DELETE ON poll_entitled_user_t
 FOR EACH ROW EXECUTE FUNCTION log_modified_related_models('poll', 'poll_id', 'entitled_user_ids');
 -- notify trigger for poll_entitled_user_t.meeting_user_id
 CREATE TRIGGER tr_log_poll_entitled_user_meeting_user_id AFTER INSERT OR UPDATE OF meeting_user_id OR DELETE ON poll_entitled_user_t
 FOR EACH ROW EXECUTE FUNCTION log_modified_related_models('meeting_user', 'meeting_user_id', 'poll_entitled_user_ids');
+-- notify trigger for poll_entitled_user_t.delegated_meeting_user_id
+CREATE TRIGGER tr_log_poll_entitled_user_delegated_meeting_user_id AFTER INSERT OR UPDATE OF delegated_meeting_user_id OR DELETE ON poll_entitled_user_t
+FOR EACH ROW EXECUTE FUNCTION log_modified_related_models('meeting_user', 'delegated_meeting_user_id', 'poll_delegated_entitled_user_ids');
 -- notify triggers for poll_entitled_user_t fields
 CREATE TRIGGER tr_log_poll_entitled_user AFTER INSERT OR UPDATE OR DELETE ON poll_entitled_user_t
 FOR EACH ROW EXECUTE FUNCTION log_modified_models('poll_entitled_user');
@@ -465,6 +478,10 @@ CREATE INDEX idx_poll_option_t_content_object_id_meeting_user_id ON poll_option_
 ALTER TABLE poll_option_t ADD CONSTRAINT fk_poll_option_t_content_object_id_user_id_user_t_id FOREIGN KEY(content_object_id_user_id) REFERENCES user_t(id) INITIALLY DEFERRED;
 CREATE INDEX idx_poll_option_t_content_object_id_user_id ON poll_option_t (content_object_id_user_id);
 
+
+-- definition trigger prevent_updates for poll_option.poll_id
+CREATE TRIGGER tr_constant_poll_option_poll_id BEFORE UPDATE OF poll_id ON poll_option_t
+FOR EACH ROW EXECUTE FUNCTION prevent_updates('poll_option', 'poll_id');
 -- notify trigger for poll_option_t.poll_id
 CREATE TRIGGER tr_log_poll_option_poll_id AFTER INSERT OR UPDATE OF poll_id OR DELETE ON poll_option_t
 FOR EACH ROW EXECUTE FUNCTION log_modified_related_models('poll', 'poll_id', 'option_ids');
@@ -514,17 +531,14 @@ FOR EACH ROW EXECUTE FUNCTION log_modified_related_models('group','group_id','us
 CREATE CONSTRAINT TRIGGER notify_transaction_end AFTER INSERT OR UPDATE OR DELETE ON nm_group_uimpsi_meeting_poll_setting_t
 DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION notify_transaction_end();
 ALTER TABLE meeting_t ADD CONSTRAINT fk_meeting_t_assignment_poll_config_id_meeting_poll_sett903ddfc FOREIGN KEY(assignment_poll_config_id) REFERENCES meeting_poll_setting_t(id) INITIALLY DEFERRED;
-CREATE INDEX idx_meeting_t_assignment_poll_config_id ON meeting_t (assignment_poll_config_id);
 -- notify trigger for meeting_t.assignment_poll_config_id
 CREATE TRIGGER tr_log_meeting_assignment_poll_config_id AFTER INSERT OR UPDATE OF assignment_poll_config_id OR DELETE ON meeting_t
 FOR EACH ROW EXECUTE FUNCTION log_modified_related_models('meeting_poll_setting', 'assignment_poll_config_id', 'used_as_assignment_poll_config_in_meeting_id');
 ALTER TABLE meeting_t ADD CONSTRAINT fk_meeting_t_motion_poll_config_id_meeting_poll_setting_t_id FOREIGN KEY(motion_poll_config_id) REFERENCES meeting_poll_setting_t(id) INITIALLY DEFERRED;
-CREATE INDEX idx_meeting_t_motion_poll_config_id ON meeting_t (motion_poll_config_id);
 -- notify trigger for meeting_t.motion_poll_config_id
 CREATE TRIGGER tr_log_meeting_motion_poll_config_id AFTER INSERT OR UPDATE OF motion_poll_config_id OR DELETE ON meeting_t
 FOR EACH ROW EXECUTE FUNCTION log_modified_related_models('meeting_poll_setting', 'motion_poll_config_id', 'used_as_motion_poll_config_in_meeting_id');
 ALTER TABLE meeting_t ADD CONSTRAINT fk_meeting_t_topic_poll_config_id_meeting_poll_setting_t_id FOREIGN KEY(topic_poll_config_id) REFERENCES meeting_poll_setting_t(id) INITIALLY DEFERRED;
-CREATE INDEX idx_meeting_t_topic_poll_config_id ON meeting_t (topic_poll_config_id);
 -- notify trigger for meeting_t.topic_poll_config_id
 CREATE TRIGGER tr_log_meeting_topic_poll_config_id AFTER INSERT OR UPDATE OF topic_poll_config_id OR DELETE ON meeting_t
 FOR EACH ROW EXECUTE FUNCTION log_modified_related_models('meeting_poll_setting', 'topic_poll_config_id', 'used_as_topic_poll_config_in_meeting_id');
@@ -560,15 +574,10 @@ FOR EACH ROW EXECUTE FUNCTION log_modified_related_models('meeting_user','vote_d
 CREATE CONSTRAINT TRIGGER notify_transaction_end AFTER INSERT OR UPDATE OR DELETE ON nm_meeting_user_vote_delegated_to_ids_meeting_user_t
 DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION notify_transaction_end();
 ALTER TABLE poll_t ADD CONSTRAINT fk_poll_t_config_id_poll_config_approval_id_poll_config_f74c82e FOREIGN KEY(config_id_poll_config_approval_id) REFERENCES poll_config_approval_t(id) INITIALLY DEFERRED;
-CREATE INDEX idx_poll_t_config_id_poll_config_approval_id ON poll_t (config_id_poll_config_approval_id);
 ALTER TABLE poll_t ADD CONSTRAINT fk_poll_t_config_id_poll_config_selection_id_poll_config65f401f FOREIGN KEY(config_id_poll_config_selection_id) REFERENCES poll_config_selection_t(id) INITIALLY DEFERRED;
-CREATE INDEX idx_poll_t_config_id_poll_config_selection_id ON poll_t (config_id_poll_config_selection_id);
 ALTER TABLE poll_t ADD CONSTRAINT fk_poll_t_config_id_poll_config_rating_score_id_poll_conff3b6f0 FOREIGN KEY(config_id_poll_config_rating_score_id) REFERENCES poll_config_rating_score_t(id) INITIALLY DEFERRED;
-CREATE INDEX idx_poll_t_config_id_poll_config_rating_score_id ON poll_t (config_id_poll_config_rating_score_id);
 ALTER TABLE poll_t ADD CONSTRAINT fk_poll_t_config_id_poll_config_rating_approval_id_poll_6ff58a7 FOREIGN KEY(config_id_poll_config_rating_approval_id) REFERENCES poll_config_rating_approval_t(id) INITIALLY DEFERRED;
-CREATE INDEX idx_poll_t_config_id_poll_config_rating_approval_id ON poll_t (config_id_poll_config_rating_approval_id);
 ALTER TABLE poll_t ADD CONSTRAINT fk_poll_t_config_id_poll_config_stv_scottish_id_poll_con0ff7fb4 FOREIGN KEY(config_id_poll_config_stv_scottish_id) REFERENCES poll_config_stv_scottish_t(id) INITIALLY DEFERRED;
-CREATE INDEX idx_poll_t_config_id_poll_config_stv_scottish_id ON poll_t (config_id_poll_config_stv_scottish_id);
 
 -- notify trigger for poll_t.config_id_poll_config_approval_id
 CREATE TRIGGER tr_log_poll_config_approval_config_id_poll_config_approval_id AFTER INSERT OR UPDATE OF config_id_poll_config_approval_id OR DELETE ON poll_t
@@ -853,6 +862,7 @@ array(select p.id from poll_option_t p where p.content_object_id_meeting_user_id
 array(select p.id from poll_ballot_user_t p where p.acting_meeting_user_id = m.id ORDER BY p.id) as acting_ballot_ids,
 array(select p.id from poll_ballot_user_t p where p.represented_meeting_user_id = m.id ORDER BY p.id) as represented_ballot_ids,
 array(select p.id from poll_entitled_user_t p where p.meeting_user_id = m.id ORDER BY p.id) as poll_entitled_user_ids,
+array(select p.id from poll_entitled_user_t p where p.delegated_meeting_user_id = m.id ORDER BY p.id) as poll_delegated_entitled_user_ids,
 array(select c.id from chat_message_t c where c.meeting_user_id = m.id ORDER BY c.id) as chat_message_ids,
 array(select n.group_id from nm_group_meeting_user_ids_meeting_user_t n where n.meeting_user_id = m.id ORDER BY n.group_id) as group_ids,
 array(select n.structure_level_id from nm_meeting_user_structure_level_ids_structure_level_t n where n.meeting_user_id = m.id ORDER BY n.structure_level_id) as structure_level_ids
