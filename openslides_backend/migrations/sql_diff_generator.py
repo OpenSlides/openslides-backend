@@ -2649,14 +2649,14 @@ class CleanupStatementsHelper:
         drop_views_sql = []
         create_views_sql = []
         execute_constraints_sql = []
+        defer_constraints_sql = []
 
         for collection_name in sorted(cleanup_statements_collections):
             drop_views_sql.append(f'DROP VIEW "{collection_name}";')
             create_views_sql.append(CURR_CODE_BLOCKS["view_sql"][collection_name])
-            if execute_constraints := cls._get_execute_constraints_for_collection(
-                collection_name
-            ):
-                execute_constraints_sql.append(execute_constraints)
+            if result := cls._get_execute_constraints_for_collection(collection_name):
+                execute_constraints_sql.append(result[0])
+                defer_constraints_sql.append(result[1])
 
         if execute_constraints_sql:
             execute_constraints_sql.insert(
@@ -2683,13 +2683,16 @@ class CleanupStatementsHelper:
                         *drop_views_sql,
                         cls.cleanup_statements,
                         *create_views_sql,
+                        *defer_constraints_sql,
                     ]
                 )
             )
             print(f"{cleanup_statements_path} successfully created.")
 
     @staticmethod
-    def _get_execute_constraints_for_collection(collection_name: str) -> str | None:
+    def _get_execute_constraints_for_collection(
+        collection_name: str,
+    ) -> tuple[str, str] | None:
         """
         Collects constraints defined on the table that could have pending events
         after data_manipulation:
@@ -2747,7 +2750,10 @@ class CleanupStatementsHelper:
         joined_constraints = ",\n".join(
             [f"--     {constraint}" for constraint in sorted(all_constraints)]
         )
-        return f"-- SET CONSTRAINTS\n{joined_constraints}\n-- IMMEDIATE;\n"
+        return (
+            f"-- SET CONSTRAINTS\n{joined_constraints}\n-- IMMEDIATE;\n",
+            f"-- SET CONSTRAINTS\n{joined_constraints}\n-- DEFERRED;\n",
+        )
 
 
 if __name__ == "__main__":
