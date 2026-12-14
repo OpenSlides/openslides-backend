@@ -1,3 +1,26 @@
+-- Pending trigger events may prevent cleanup statements from executing, causing the migration to fail.
+-- If this happens, uncomment the statements below for the affected tables to force the corresponding
+-- deferred constraints to be checked immediately.
+-- The exact set of constraints to check depends on which column values are modified in data_manipulation.
+-- Not all constraint groups necessarily have pending events or need to be executed at this stage.
+
+SET CONSTRAINTS
+    fk_poll_t_config_id_poll_config_approval_id_poll_config_f74c82e,
+    fk_poll_t_config_id_poll_config_rating_approval_id_poll_6ff58a7,
+    fk_poll_t_config_id_poll_config_rating_score_id_poll_conff3b6f0,
+    fk_poll_t_config_id_poll_config_selection_id_poll_config65f401f,
+    fk_poll_t_config_id_poll_config_stv_scottish_id_poll_con0ff7fb4,
+    fk_poll_t_content_object_id_assignment_id_assignment_t_id,
+    fk_poll_t_content_object_id_motion_id_motion_t_id,
+    fk_poll_t_content_object_id_topic_id_topic_t_id,
+    fk_poll_t_meeting_id_meeting_t_id,
+    tr_ud_not_null_poll_config_approval_poll_id,
+    tr_ud_not_null_poll_config_rating_approval_poll_id,
+    tr_ud_not_null_poll_config_rating_score_poll_id,
+    tr_ud_not_null_poll_config_selection_poll_id,
+    tr_ud_not_null_poll_config_stv_scottish_poll_id
+IMMEDIATE;
+
 DROP VIEW "group";
 DROP VIEW "poll";
 ALTER TABLE poll_t ALTER COLUMN config_id SET NOT NULL;

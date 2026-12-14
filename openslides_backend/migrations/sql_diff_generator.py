@@ -92,7 +92,7 @@ Table = str
 TriggerName = str
 
 alter_views: set[str] = set()
-cleanup_alter_views: set[str] = set()
+cleanup_statements_collections: set[str] = set()
 
 
 def main() -> int:
@@ -2638,7 +2638,7 @@ class CleanupStatementsHelper:
     ) -> None:
         cls.cleanup_statements += new_string
         if recreate_view_collection:
-            cleanup_alter_views.add(recreate_view_collection)
+            cleanup_statements_collections.add(recreate_view_collection)
 
     @classmethod
     def generate_cleanup_statements_sql(cls) -> None:
@@ -2648,9 +2648,27 @@ class CleanupStatementsHelper:
             )
         drop_views_sql = []
         create_views_sql = []
-        for collection_name in sorted(cleanup_alter_views):
+        execute_constraints_sql = []
+
+        for collection_name in sorted(cleanup_statements_collections):
             drop_views_sql.append(f'DROP VIEW "{collection_name}";')
             create_views_sql.append(CURR_CODE_BLOCKS["view_sql"][collection_name])
+            if execute_constraints := cls._get_execute_constraints_for_collection(
+                collection_name
+            ):
+                execute_constraints_sql.append(execute_constraints)
+
+        if execute_constraints_sql:
+            execute_constraints_sql.insert(
+                0,
+                dedent("""\
+                    -- Pending trigger events may prevent cleanup statements from executing, causing the migration to fail.
+                    -- If this happens, uncomment the statements below for the affected tables to force the corresponding
+                    -- deferred constraints to be checked immediately.
+                    -- The exact set of constraints to check depends on which column values are modified in data_manipulation.
+                    -- Not all constraint groups necessarily have pending events or need to be executed at this stage.
+                """),
+            )
 
         cleanup_statements_path = os.path.join(
             MIGRATIONS_PATH,
@@ -2659,9 +2677,77 @@ class CleanupStatementsHelper:
         )
         with open(os.path.join(cleanup_statements_path), "w") as f:
             f.write(
-                "\n".join([*drop_views_sql, cls.cleanup_statements, *create_views_sql])
+                "\n".join(
+                    [
+                        *execute_constraints_sql,
+                        *drop_views_sql,
+                        cls.cleanup_statements,
+                        *create_views_sql,
+                    ]
+                )
             )
             print(f"{cleanup_statements_path} successfully created.")
+
+    @staticmethod
+    def _get_execute_constraints_for_collection(collection_name: str) -> str | None:
+        """
+        Collects constraints defined on the table that could have pending events
+        after data_manipulation:
+            - foreign keys
+            - initially deferred constraint triggers
+        Returns commented out joined statement for executing them immidiately.
+        """
+        all_constraints = set()
+        table_name = HelperGetNames.get_table_name(collection_name)
+
+        for line in CURR_CODE_BLOCKS["alter_table_final_sql"][collection_name].split(
+            ";"
+        )[:-1]:
+            if "FOREIGN KEY" in line:
+                all_constraints.add(line.split("CONSTRAINT ")[1].split()[0])
+
+        all_triggers = list(CURR_TRIGGER_SQL[collection_name].values())
+        for field in CURR_MODELS[collection_name]["fields"].values():
+            if "relation" not in field["type"]:
+                continue
+            foreign_fields = (
+                InternalHelper.get_definitions_from_foreign_list(
+                    field.get("to"), field.get("reference")
+                )
+                if "generic" in field["type"]
+                else [
+                    TableFieldType.get_definitions_from_foreign(
+                        field.get("to"), field.get("reference")
+                    )
+                ]
+            )
+            all_triggers.extend(
+                CURR_TRIGGER_SQL[foreign_field.table].get(foreign_field.column, {})
+                for foreign_field in foreign_fields
+            )
+
+        for triggers in all_triggers:
+            for trigger_type, trigger_def in triggers.items():
+                if trigger_type in [
+                    "create_trigger_1_1_relation_not_null",
+                    "create_trigger_1_n_relation_not_null",
+                    "create_trigger_n_m_relation_not_null",
+                    "create_trigger_equal_fields_code",
+                ]:
+                    all_constraints.update(
+                        re.findall(
+                            rf"CREATE CONSTRAINT TRIGGER (\S+).*? ON {re.escape(table_name)} ",
+                            trigger_def,
+                        )
+                    )
+
+        if not all_constraints:
+            return None
+
+        joined_constraints = ",\n".join(
+            [f"--     {constraint}" for constraint in sorted(all_constraints)]
+        )
+        return f"-- SET CONSTRAINTS\n{joined_constraints}\n-- IMMEDIATE;\n"
 
 
 if __name__ == "__main__":

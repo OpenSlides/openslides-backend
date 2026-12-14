@@ -138,7 +138,6 @@ class MigrationHandler(BaseHandler):
                 mig_class.cleanup()
 
                 # Proceed deferred triggers before applying cleanup statements
-                self.migration_cursor.execute("SET CONSTRAINTS ALL IMMEDIATE")
                 self.apply_cleanup_statements(index)
 
                 with self.ver_conn.cursor() as ver_curs:
