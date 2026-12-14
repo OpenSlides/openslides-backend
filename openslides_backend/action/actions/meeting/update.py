@@ -331,7 +331,7 @@ class MeetingUpdate(
 
         # Set poll defaults
         poll_setting_data: dict[str, dict[str, Any]] = defaultdict(dict)
-        for field in meeting_poll_setting_fields.keys():
+        for field in meeting_poll_setting_fields:
             if (value := instance.pop(field, None)) is not None:
                 poll_type, field_name = field.split("_poll_setting_")
                 poll_setting_data[poll_type][field_name] = value
@@ -339,7 +339,7 @@ class MeetingUpdate(
         if poll_setting_data:
             poll_types_to_poll_settings_fields: dict[str, str] = {
                 poll_type: f"{poll_type}_poll_config_id"
-                for poll_type in poll_setting_data.keys()
+                for poll_type in poll_setting_data
             }
             db_poll_settings = self.datastore.get(
                 fqid_from_collection_and_id(self.model.collection, instance["id"]),

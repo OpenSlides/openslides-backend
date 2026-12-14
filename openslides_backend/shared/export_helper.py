@@ -1,10 +1,14 @@
 import datetime
+from collections import defaultdict
 from collections.abc import Iterable
 from decimal import Decimal
 from typing import Any, cast
 
 from openslides_backend.migrations.migration_helper import MigrationHelper
-from openslides_backend.shared.patterns import is_reserved_field
+from openslides_backend.shared.patterns import (
+    collection_and_id_from_fqid,
+    is_reserved_field,
+)
 from openslides_backend.shared.util import ONE_ORGANIZATION_FQID, ONE_ORGANIZATION_ID
 
 from ..models.base import model_registry
@@ -224,17 +228,15 @@ def export_meeting(
 
     # Get related configs, options and ballots
     if polls := export.get("poll"):
-        related_collections: dict[str, list[int]] = {}
+        related_collections: dict[str, list[int]] = defaultdict(list)
         for poll in polls.values():
             for collection_base_name in ["ballot", "ballot_user", "option"]:
                 if ids := poll.get(f"{collection_base_name}_ids"):
-                    related_collections.setdefault(
-                        f"poll_{collection_base_name}", list()
-                    ).extend(ids)
-            config_collection, config_id = poll["config_id"].split("/")
-            related_collections.setdefault(config_collection, list()).append(
-                int(config_id)
+                    related_collections[f"poll_{collection_base_name}"].extend(ids)
+            config_collection, config_id = collection_and_id_from_fqid(
+                poll["config_id"]
             )
+            related_collections[config_collection].append(int(config_id))
         related_models = datastore.get_many(
             [
                 GetManyRequest(collection, ids, get_fields_for_export(collection))
@@ -328,13 +330,11 @@ def add_users(
             user["gender"] = gender_dict.get(gender_id, {}).get("name")
         # limit user fields to exported objects
         # Check voting related fields for mu
-        collection_field_tuples = [("meeting_user", "meeting_user_ids")]
-        for collection, fname in collection_field_tuples:
-            user[fname] = [
-                id_
-                for id_ in user.get(fname, [])
-                if export_data.get(collection, {}).get(str(id_))
-            ]
+        user["meeting_user_ids"] = [
+            id_
+            for id_ in user.get("meeting_user_ids", [])
+            if export_data.get("meeting_user", {}).get(str(id_))
+        ]
 
     export_data["user"] = users
 
@@ -362,10 +362,8 @@ def get_relation_fields() -> Iterable[RelationListField]:
         if (
             isinstance(field, RelationListField)
             and field not in HISTORY_FIELDS_PER_COLLECTION["meeting"]
-            and (
-                field.on_delete == OnDelete.CASCADE
-                and field.get_own_field_name().endswith("_ids")
-            )
+            and field.on_delete == OnDelete.CASCADE
+            and field.get_own_field_name().endswith("_ids")
         ):
             yield field
 

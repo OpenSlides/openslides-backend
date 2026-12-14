@@ -7,7 +7,7 @@ from openslides_backend.shared.exceptions import ActionException
 from ....models.models import Group, Poll
 from ....permissions.permissions import Permissions
 from ....services.database.commands import GetManyRequest
-from ....shared.filters import And, FilterOperator, Or
+from ....shared.filters import And, FilterOperator
 from ....shared.interfaces.event import Event, EventType, ListFields
 from ....shared.patterns import (
     FullQualifiedId,
@@ -53,7 +53,7 @@ class GroupDeleteAction(DeleteAction):
                 "poll",
                 And(
                     FilterOperator("state", "=", Poll.STATE_STARTED),
-                    Or(FilterOperator("id", "=", poll_id) for poll_id in poll_ids),
+                    FilterOperator("id", "in", poll_ids),
                 ),
                 ["id"],
             )

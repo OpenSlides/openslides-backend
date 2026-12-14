@@ -31,6 +31,7 @@ class MeetingPollSettingUpdateActionTest(BaseActionTestCase):
             "enable_cumulative_voting": None,
             "allow_live_voting": None,
             "enable_live_voting": None,
+            "enable_majorities": None,
             "enable_max_options_limit": None,
             "enable_max_yes_votes": None,
             "method": None,

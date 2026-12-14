@@ -1403,6 +1403,7 @@ class MeetingPollSetting(Model, MeetingPollSettingModelMixin):
     id = fields.IntegerField(required=True, constant=True)
     sort_result_by_votes = fields.BooleanField(default=True)
     allow_live_voting = fields.BooleanField(default=False)
+    enable_majorities = fields.BooleanField(default=True)
     enable_max_yes_votes = fields.BooleanField(default=False)
     enable_cumulative_voting = fields.BooleanField(default=False)
     enable_max_options_limit = fields.BooleanField(default=False)
@@ -1436,13 +1437,22 @@ class MeetingPollSetting(Model, MeetingPollSettingModelMixin):
         ),
     )
     used_as_assignment_poll_config_in_meeting_id = fields.RelationField(
-        to={"meeting": "assignment_poll_config_id"}, is_view_field=True, constant=True
+        to={"meeting": "assignment_poll_config_id"},
+        on_delete=fields.OnDelete.PROTECT,
+        is_view_field=True,
+        constant=True,
     )
     used_as_motion_poll_config_in_meeting_id = fields.RelationField(
-        to={"meeting": "motion_poll_config_id"}, is_view_field=True, constant=True
+        to={"meeting": "motion_poll_config_id"},
+        on_delete=fields.OnDelete.PROTECT,
+        is_view_field=True,
+        constant=True,
     )
     used_as_topic_poll_config_in_meeting_id = fields.RelationField(
-        to={"meeting": "topic_poll_config_id"}, is_view_field=True, constant=True
+        to={"meeting": "topic_poll_config_id"},
+        on_delete=fields.OnDelete.PROTECT,
+        is_view_field=True,
+        constant=True,
     )
     meeting_id = fields.RelationField(
         to={"meeting": "poll_setting_ids"}, required=True, constant=True
@@ -1523,6 +1533,9 @@ class MeetingUser(Model):
     )
     poll_entitled_user_ids = fields.RelationListField(
         to={"poll_entitled_user": "meeting_user_id"}, is_view_field=True
+    )
+    poll_delegated_entitled_user_ids = fields.RelationListField(
+        to={"poll_entitled_user": "delegated_meeting_user_id"}, is_view_field=True
     )
     chat_message_ids = fields.RelationListField(
         to={"chat_message": "meeting_user_id"}, is_view_field=True
@@ -2409,7 +2422,7 @@ class PollConfigApproval(Model):
 
     id = fields.IntegerField(required=True, constant=True)
     poll_id = fields.RelationField(
-        to={"poll": "config_id"}, is_view_field=True, required=True
+        to={"poll": "config_id"}, is_view_field=True, required=True, constant=True
     )
     allow_abstain = fields.BooleanField(default=True)
     onehundred_percent_base = fields.CharField(
@@ -2440,7 +2453,7 @@ class PollConfigRatingApproval(Model):
 
     id = fields.IntegerField(required=True, constant=True)
     poll_id = fields.RelationField(
-        to={"poll": "config_id"}, is_view_field=True, required=True
+        to={"poll": "config_id"}, is_view_field=True, required=True, constant=True
     )
     max_options_amount = fields.IntegerField(default=0)
     min_options_amount = fields.IntegerField(default=0)
@@ -2474,7 +2487,7 @@ class PollConfigRatingScore(Model):
 
     id = fields.IntegerField(required=True, constant=True)
     poll_id = fields.RelationField(
-        to={"poll": "config_id"}, is_view_field=True, required=True
+        to={"poll": "config_id"}, is_view_field=True, required=True, constant=True
     )
     max_options_amount = fields.IntegerField(default=0)
     min_options_amount = fields.IntegerField(default=0)
@@ -2513,7 +2526,7 @@ class PollConfigSelection(Model):
 
     id = fields.IntegerField(required=True, constant=True)
     poll_id = fields.RelationField(
-        to={"poll": "config_id"}, is_view_field=True, required=True
+        to={"poll": "config_id"}, is_view_field=True, required=True, constant=True
     )
     max_options_amount = fields.IntegerField(default=0)
     min_options_amount = fields.IntegerField(default=0)
@@ -2524,6 +2537,8 @@ class PollConfigSelection(Model):
         constraints={
             "enum": [
                 "no_general",
+                "no_nota",
+                "no_empty",
                 "valid",
                 "cast",
                 "entitled",
@@ -2552,7 +2567,7 @@ class PollConfigStvScottish(Model):
 
     id = fields.IntegerField(required=True, constant=True)
     poll_id = fields.RelationField(
-        to={"poll": "config_id"}, is_view_field=True, required=True
+        to={"poll": "config_id"}, is_view_field=True, required=True, constant=True
     )
     posts = fields.IntegerField(default=1, constraints={"minimum": 1})
 
@@ -2563,11 +2578,18 @@ class PollEntitledUser(Model):
     unique_together_fields = ["poll_id, meeting_user_id"]
 
     id = fields.IntegerField(required=True, constant=True)
-    poll_id = fields.RelationField(to={"poll": "entitled_user_ids"}, required=True)
+    poll_id = fields.RelationField(
+        to={"poll": "entitled_user_ids"}, required=True, constant=True
+    )
     meeting_user_id = fields.RelationField(
         to={"meeting_user": "poll_entitled_user_ids"}
     )
+    delegated_meeting_user_id = fields.RelationField(
+        to={"meeting_user": "poll_delegated_entitled_user_ids"}
+    )
     present = fields.BooleanField(required=True)
+    original_meeting_user_id = fields.IntegerField()
+    original_delegated_meeting_user_id = fields.IntegerField()
 
 
 class PollOption(Model):
@@ -2575,7 +2597,9 @@ class PollOption(Model):
     verbose_name = "poll option"
 
     id = fields.IntegerField(required=True, constant=True)
-    poll_id = fields.RelationField(to={"poll": "option_ids"}, required=True)
+    poll_id = fields.RelationField(
+        to={"poll": "option_ids"}, required=True, constant=True
+    )
     weight = fields.IntegerField()
     text = fields.CharField()
     content_object_id = fields.GenericRelationField(

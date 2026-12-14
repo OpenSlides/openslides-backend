@@ -160,7 +160,8 @@
             "poll_option_ids": [1, 8],
             "acting_ballot_ids": [1],
             "represented_ballot_ids": [1],
-            "poll_entitled_user_ids": [1]
+            "poll_entitled_user_ids": [1],
+            "poll_delegated_entitled_user_ids": [1]
         },
         "2": {
             "id": 2,
@@ -597,6 +598,7 @@
         "enable_live_voting": false,
         "enable_cumulative_voting": false,
         "enable_max_options_limit": false,
+        "enable_majorities": false,
         "enable_max_yes_votes": false,
         "method": "rating_approval.yes_no",
         "required_majority": "no_majority"
@@ -613,6 +615,7 @@
         "enable_live_voting": false,
         "enable_cumulative_voting": false,
         "enable_max_options_limit": false,
+        "enable_majorities": false,
         "enable_max_yes_votes": false,
         "method": "approval.yes_no_abstain",
         "required_majority": "two_third_majority"
@@ -629,6 +632,7 @@
         "enable_live_voting": false,
         "enable_cumulative_voting": false,
         "enable_max_options_limit": false,
+        "enable_majorities": false,
         "enable_max_yes_votes": false,
         "method": "selection.no",
         "required_majority": "absolute_majority"
@@ -2216,12 +2220,14 @@
             "id": 1,
             "poll_id": 3,
             "meeting_user_id": 1,
+            "delegated_meeting_user_id": 1,
             "present": true
         },
         "2": {
             "id": 2,
             "poll_id": 3,
             "meeting_user_id": null,
+            "delegated_meeting_user_id": null,
             "present": false
         }
     },

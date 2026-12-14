@@ -1072,6 +1072,7 @@ class UserMergeTogether(BaseActionTestCase):
                 "poll_entitled_user/21": {
                     "poll_id": 1,
                     "meeting_user_id": 14,
+                    "delegated_meeting_user_id": 15,
                     "present": True,
                 },
                 "poll_ballot/12": {
@@ -1087,6 +1088,7 @@ class UserMergeTogether(BaseActionTestCase):
                 "poll_entitled_user/22": {
                     "poll_id": 1,
                     "meeting_user_id": 15,
+                    "delegated_meeting_user_id": 14,
                     "present": False,
                 },
                 "poll_ballot/13": {
@@ -1102,6 +1104,7 @@ class UserMergeTogether(BaseActionTestCase):
                 "poll_entitled_user/23": {
                     "poll_id": 2,
                     "meeting_user_id": 12,
+                    "delegated_meeting_user_id": 12,
                     "present": True,
                 },
                 "poll_ballot/14": {
@@ -1117,7 +1120,10 @@ class UserMergeTogether(BaseActionTestCase):
                 "poll_entitled_user/24": {
                     "poll_id": 5,
                     "meeting_user_id": 43,
+                    "delegated_meeting_user_id": 43,
                     "present": False,
+                    "original_meeting_user_id": 65,
+                    "original_delegated_meeting_user_id": 134,
                 },
                 "group/7": {
                     "meeting_user_ids": [75],
@@ -1137,6 +1143,8 @@ class UserMergeTogether(BaseActionTestCase):
                     "poll_id": 6,
                     "meeting_user_id": 75,
                     "present": True,
+                    "original_meeting_user_id": 57,
+                    "original_delegated_meeting_user_id": 99,
                 },
                 "poll_ballot/16": {"value": "10", "poll_id": 6},
                 "poll_ballot_user/6": {
@@ -1257,26 +1265,65 @@ class UserMergeTogether(BaseActionTestCase):
             },
         )
 
-        for id_ in [21, 23]:
-            self.assert_model_exists(
-                f"poll_entitled_user/{id_}",
-                {"present": True, "meeting_user_id": 12},
-            )
+        self.assert_model_exists(
+            "poll_entitled_user/21",
+            {
+                "present": True,
+                "meeting_user_id": 12,
+                "delegated_meeting_user_id": 15,
+                "original_meeting_user_id": 14,
+                "original_delegated_meeting_user_id": None,
+            },
+        )
+        self.assert_model_exists(
+            "poll_entitled_user/23",
+            {
+                "present": True,
+                "meeting_user_id": 12,
+                "delegated_meeting_user_id": 12,
+                "original_meeting_user_id": None,
+                "original_delegated_meeting_user_id": None,
+            },
+        )
         self.assert_model_exists(
             "poll_entitled_user/22",
-            {"present": False, "meeting_user_id": 15},
+            {
+                "present": False,
+                "meeting_user_id": 15,
+                "delegated_meeting_user_id": 12,
+                "original_meeting_user_id": None,
+                "original_delegated_meeting_user_id": 14,
+            },
         )
         self.assert_model_exists(
             "poll_entitled_user/24",
-            {"present": False, "meeting_user_id": 42},
+            {
+                "present": False,
+                "meeting_user_id": 42,
+                "delegated_meeting_user_id": 42,
+                "original_meeting_user_id": 65,
+                "original_delegated_meeting_user_id": 134,
+            },
         )
         self.assert_model_exists(
             "poll_entitled_user/25",
-            {"present": True, "meeting_user_id": 75},
+            {
+                "present": True,
+                "meeting_user_id": 75,
+                "delegated_meeting_user_id": None,
+                "original_meeting_user_id": 57,
+                "original_delegated_meeting_user_id": 99,
+            },
         )
         self.assert_model_exists(
             "poll_entitled_user/26",
-            {"present": True, "meeting_user_id": 106 + add_to_creatable_ids},
+            {
+                "present": True,
+                "meeting_user_id": 106 + add_to_creatable_ids,
+                "delegated_meeting_user_id": None,
+                "original_meeting_user_id": 73,
+                "original_delegated_meeting_user_id": None,
+            },
         )
 
         self.assert_model_exists(

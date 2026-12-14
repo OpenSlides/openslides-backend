@@ -44,10 +44,12 @@ The field `is_active_in_organization_id` is set to the organization_id.
 
 If a meeting is created, defaults are set for `meeting_poll_setting`:
 * `group_ids` is the Delegates group
-* for topic polls:
-  * `visibility` is `manually`
-* for motion and topic polls:
-  * `visibility` is `secret`
+* for motion polls:
+  * `method` is `approval.yes_no_abstain`
+  * `onehundred_percent_base` is `yes_no_abstain`
+* for assignment and topic polls:
+  * `method` is `selection.yes`
+  * `onehundred_percent_base` is `valid`
 
 If `set_as_template` is given, `template_for_organization_id` is set to `1`.
 
