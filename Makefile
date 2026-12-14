@@ -187,6 +187,7 @@ generate-schema:
 	make -C meta/dev generate-relational-schema
 
 replace-previous-models:
+	rm -rf openslides_backend/migrations/previous_models && \
 	mkdir -p openslides_backend/migrations/previous_models/collections && \
 	cp -r meta/collections/. openslides_backend/migrations/previous_models/collections/ && \
 	cp meta/collection-meta.yml openslides_backend/migrations/previous_models/
