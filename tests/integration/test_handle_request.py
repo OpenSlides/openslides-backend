@@ -108,6 +108,7 @@ def test_success_actions_with_result_atomic(action_handler: ActionHandler) -> No
     ]
     response = action_handler.handle_request(payload, 0, False)
     assert response["success"] is True
+    # Output is duplicated since both dictionaries are a data element and are executed separately now.
     assert response["results"] == [[], [{"id": 1}, {"id": 42}, {"id": 1}, {"id": 42}]]
 
 
