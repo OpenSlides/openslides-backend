@@ -1,3 +1,22 @@
+# Translations template for PROJECT.
+# Copyright (C) 2026 ORGANIZATION
+# This file is distributed under the same license as the PROJECT project.
+# FIRST AUTHOR <EMAIL@ADDRESS>, 2026.
+#
+#, fuzzy
+msgid ""
+msgstr ""
+"Project-Id-Version: PROJECT VERSION\n"
+"Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
+"POT-Creation-Date: 2026-11-19 10:54+0000\n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"Language-Team: LANGUAGE <LL@li.org>\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Generated-By: Babel 2.18.0\n"
+
 msgid "Acceptance"
 msgstr ""
 
@@ -37,6 +56,26 @@ msgid "Deleted user"
 msgstr ""
 
 msgid "Elections"
+msgstr ""
+
+msgid ""
+"Invalid date for column {{field}}: Got {{content}}; expected format YYYY-"
+"MM-DD"
+msgstr ""
+
+msgid ""
+"Invalid format for column {{field}}: Got {{content}}; expected boolean "
+"(e.g. '1' for yes, '0' for no)"
+msgstr ""
+
+msgid ""
+"Invalid format for column {{field}}: Got {{content}}; expected decimal "
+"number with point separation (e.g. 1.234567)"
+msgstr ""
+
+msgid ""
+"Invalid format for column {{field}}: Got {{content}}; expected integer "
+"(i.e. a natural number)"
 msgstr ""
 
 msgid "Motions"

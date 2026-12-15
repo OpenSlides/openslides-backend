@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Any, cast
 
 from psycopg.types.json import Jsonb
@@ -128,6 +128,7 @@ meeting_settings_keys = [
     "motions_export_follow_recommendation",
     "motions_enable_restricted_editor_for_manager",
     "motions_enable_restricted_editor_for_non_manager",
+    "motions_enable_consultation_sequence",
     "motion_poll_ballot_paper_selection",
     "motion_poll_ballot_paper_number",
     "motion_poll_default_type",
@@ -193,6 +194,7 @@ class MeetingUpdate(
             "jitsi_room_name",
             "jitsi_room_password",
             "enable_anonymous",
+            "enable_idm_matching",
             "custom_translations",
             "present_user_ids",
             *Meeting.all_default_projectors(),
@@ -329,7 +331,7 @@ class MeetingUpdate(
         for field in ["start_time", "end_time"]:
             raw_value = instance.get(field)
             if isinstance(raw_value, int):
-                instance[field] = datetime.fromtimestamp(raw_value)
+                instance[field] = datetime.fromtimestamp(raw_value, tz=timezone.utc)
 
         if (translations := instance.get("custom_translations")) is not None:
             instance["custom_translations"] = Jsonb(translations)
@@ -372,6 +374,7 @@ class MeetingUpdate(
                 for field in [
                     "external_id",
                     "enable_anonymous",
+                    "enable_idm_matching",
                     "custom_translations",
                 ]
             ]

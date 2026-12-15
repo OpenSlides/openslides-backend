@@ -19,12 +19,12 @@ from openslides_backend.services.postgresql.db_connection_handling import (
 )
 from openslides_backend.shared.patterns import fqid_from_collection_and_id
 
-# from ..services.datastore.interface import DatastoreService
 from ..shared.exceptions import ActionException, DatabaseException
 from ..shared.interfaces.event import Event, EventType
 from ..shared.interfaces.logging import LoggingModule
 from ..shared.interfaces.write_request import WriteRequest
 from .action_handler import ActionHandler
+from .util.action_name import summarize_action_names
 from .util.typing import ActionsResponse, Payload
 
 
@@ -44,7 +44,7 @@ def handle_action_in_worker_thread(
     logger = handler.logging.getLogger(__name__)
     lock = threading.Lock()
     try:
-        action_names = ",".join(elem.get("action", "") for elem in payload)
+        action_names = summarize_action_names(payload)
     except Exception:
         action_names = "Cannot be determined"
     action_worker_writing = ActionWorkerWriting(user_id, handler.logging, action_names)
@@ -74,6 +74,7 @@ def handle_action_in_worker_thread(
         if hasattr(action_worker_thread, "exception"):
             raise action_worker_thread.exception
         if hasattr(action_worker_thread, "response"):
+            # thread finished
             return action_worker_thread.response
         msg = (
             "Action request ended with unknown reason, "
@@ -107,7 +108,6 @@ class ActionWorkerWriting:
         user_id: int,
         logging: LoggingModule,
         action_names: str,
-        # datastore: DatastoreService,
     ) -> None:
         self.user_id = user_id
         self.start_time = datetime.now(ZoneInfo("UTC"))
@@ -189,6 +189,7 @@ class ActionWorkerWriting:
                 f"finish action_worker '{self.fqid}' ({self.action_names}) {current_time} with exception: {exception.message}"
             )
         elif hasattr(action_worker_thread, "response"):
+            # thread finished
             response = action_worker_thread.response
             self.logger.info(
                 f"finish action_worker '{self.fqid}' ({self.action_names}): {current_time}"
@@ -283,6 +284,7 @@ def gunicorn_post_request(
 
         with get_new_os_conn() as conn:
             extended_db = ExtendedDatabase(conn, logging, env)
+            initial_write_counter = 0
             while True:
                 worker.tmp.notify()
                 if action_worker_writing.written:
@@ -294,7 +296,12 @@ def gunicorn_post_request(
                         break
                     else:
                         action_worker_writing.continue_action_worker_write(extended_db)
+                elif initial_write_counter >= 3:
+                    raise ActionException(
+                        "Couldn't write action_worker three times. Please check the logs or contact your admin."
+                    )
                 else:
+                    initial_write_counter += 1
                     action_worker_writing.initial_action_worker_write(extended_db)
                 conn.commit()
     except Exception as e:

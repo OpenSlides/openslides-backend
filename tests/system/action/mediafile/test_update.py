@@ -812,11 +812,10 @@ class MediafileUpdateActionTest(BaseActionTestCase):
 
     def test_update_access_group_different_owner(self) -> None:
         self.create_meeting(4)
-        self.permission_test_models["group/3"] = {"meeting_id": 4}
         self.set_models(self.permission_test_models)
         response = self.request(
             "mediafile.update",
-            {"id": 111, "meeting_id": 1, "access_group_ids": [3]},
+            {"id": 111, "meeting_id": 1, "access_group_ids": [4]},
         )
         self.assert_status_code(response, 400)
         assert "Owner and access groups don't match." in response.json["message"]
@@ -921,9 +920,8 @@ class MediafileUpdateActionTest(BaseActionTestCase):
         )
         response = self.request("mediafile.update", {"id": 8, "title": "file_7"})
         self.assert_status_code(response, 400)
-        self.assertIn(
-            'mediafile/8: duplicate key value violates unique constraint "unique_mediafile_title_parent_id_owner_id"\n'
-            + "DETAIL:  Key (title, parent_id, owner_id)=(file_7, 6, meeting/1) already exists.",
+        self.assertEqual(
+            'mediafile/8: duplicate key value violates unique constraint "unique_mediafile_title_parent_id_owner_id"',
             response.json["message"],
         )
 
@@ -932,9 +930,8 @@ class MediafileUpdateActionTest(BaseActionTestCase):
         self.create_mediafile(8, 1)
         response = self.request("mediafile.update", {"id": 8, "title": "file_7"})
         self.assert_status_code(response, 400)
-        self.assertIn(
-            'mediafile/8: duplicate key value violates unique constraint "unique_mediafile_title_parent_id_owner_id"\n'
-            + "DETAIL:  Key (title, parent_id, owner_id)=(file_7, null, meeting/1) already exists.",
+        self.assertEqual(
+            'mediafile/8: duplicate key value violates unique constraint "unique_mediafile_title_parent_id_owner_id"',
             response.json["message"],
         )
 

@@ -384,8 +384,8 @@ class UserDeleteActionTest(ScopePermissionsTestMixin, BaseActionTestCase):
         self.assert_model_not_exists("meeting_user/1112")
 
     def test_delete_scope_meeting_no_permission(self) -> None:
-        self.setup_admin_scope_permissions(None)
         self.setup_scoped_user(UserScope.Meeting)
+        self.setup_admin_scope_permissions(None)
         response = self.request("user.delete", {"id": 111})
         self.assert_status_code(response, 403)
         self.assertIn(
@@ -394,24 +394,24 @@ class UserDeleteActionTest(ScopePermissionsTestMixin, BaseActionTestCase):
         )
 
     def test_delete_scope_meeting_permission_in_organization(self) -> None:
-        self.setup_admin_scope_permissions(UserScope.Organization)
         self.setup_scoped_user(UserScope.Meeting)
+        self.setup_admin_scope_permissions(UserScope.Organization)
         response = self.request("user.delete", {"id": 111})
         self.assert_status_code(response, 200)
         self.assert_model_not_exists("user/111")
 
     def test_delete_scope_meeting_permission_in_committee(self) -> None:
-        self.setup_admin_scope_permissions(UserScope.Committee)
         self.setup_scoped_user(UserScope.Meeting)
+        self.setup_admin_scope_permissions(UserScope.Committee)
         response = self.request("user.delete", {"id": 111})
         self.assert_status_code(response, 200)
         self.assert_model_not_exists("user/111")
 
     def test_delete_scope_meeting_permission_in_meeting_can_update(self) -> None:
+        self.setup_scoped_user(UserScope.Meeting)
         self.setup_admin_scope_permissions(
             UserScope.Meeting, Permissions.User.CAN_UPDATE
         )
-        self.setup_scoped_user(UserScope.Meeting)
         response = self.request("user.delete", {"id": 111})
         self.assert_status_code(response, 403)
         self.assertIn(
@@ -420,17 +420,17 @@ class UserDeleteActionTest(ScopePermissionsTestMixin, BaseActionTestCase):
         )
 
     def test_delete_scope_meeting_permission_in_meeting_can_manage(self) -> None:
+        self.setup_scoped_user(UserScope.Meeting)
         self.setup_admin_scope_permissions(
             UserScope.Meeting, Permissions.User.CAN_MANAGE
         )
-        self.setup_scoped_user(UserScope.Meeting)
         response = self.request("user.delete", {"id": 111})
         self.assert_status_code(response, 200)
         self.assert_model_not_exists("user/111")
 
     def test_delete_scope_committee_no_permission(self) -> None:
-        self.setup_admin_scope_permissions(None)
         self.setup_scoped_user(UserScope.Committee)
+        self.setup_admin_scope_permissions(None)
         response = self.request("user.delete", {"id": 111})
         self.assert_status_code(response, 403)
         self.assertIn(
@@ -439,23 +439,23 @@ class UserDeleteActionTest(ScopePermissionsTestMixin, BaseActionTestCase):
         )
 
     def test_delete_scope_committee_permission_in_organization(self) -> None:
-        self.setup_admin_scope_permissions(UserScope.Organization)
         self.setup_scoped_user(UserScope.Committee)
+        self.setup_admin_scope_permissions(UserScope.Organization)
         response = self.request("user.delete", {"id": 111})
         self.assert_status_code(response, 200)
         self.assert_model_not_exists("user/111")
 
     def test_delete_scope_committee_permission_in_committee(self) -> None:
-        self.setup_admin_scope_permissions(UserScope.Committee)
         self.setup_scoped_user(UserScope.Committee)
+        self.setup_admin_scope_permissions(UserScope.Committee)
         self.assert_model_exists("user/111")
         response = self.request("user.delete", {"id": 111})
         self.assert_status_code(response, 200)
         self.assert_model_not_exists("user/111")
 
     def test_delete_scope_committee_permission_in_meeting(self) -> None:
-        self.setup_admin_scope_permissions(UserScope.Meeting)
         self.setup_scoped_user(UserScope.Committee)
+        self.setup_admin_scope_permissions(UserScope.Meeting)
         response = self.request("user.delete", {"id": 111})
         self.assert_status_code(response, 403)
         self.assertIn(
@@ -464,8 +464,8 @@ class UserDeleteActionTest(ScopePermissionsTestMixin, BaseActionTestCase):
         )
 
     def test_delete_scope_organization_no_permission(self) -> None:
-        self.setup_admin_scope_permissions(None)
         self.setup_scoped_user(UserScope.Organization)
+        self.setup_admin_scope_permissions(None)
         response = self.request("user.delete", {"id": 111})
         self.assert_status_code(response, 403)
         self.assertIn(
@@ -474,13 +474,15 @@ class UserDeleteActionTest(ScopePermissionsTestMixin, BaseActionTestCase):
         )
 
     def test_delete_scope_organization_permission_in_organization(self) -> None:
-        self.setup_admin_scope_permissions(UserScope.Organization)
         self.setup_scoped_user(UserScope.Organization)
+        self.setup_admin_scope_permissions(UserScope.Organization)
         response = self.request("user.delete", {"id": 111})
         self.assert_status_code(response, 200)
         self.assert_model_not_exists("user/111")
 
     def test_delete_scope_organization_permission_in_committee(self) -> None:
+        self.create_meeting()
+        self.create_meeting(4)
         self.setup_admin_scope_permissions(UserScope.Committee)
         self.set_models(
             {
@@ -499,8 +501,8 @@ class UserDeleteActionTest(ScopePermissionsTestMixin, BaseActionTestCase):
         )
 
     def test_delete_scope_multi_committee_permission_in_committee(self) -> None:
-        self.setup_admin_scope_permissions(UserScope.Committee)
         self.setup_scoped_user(UserScope.Organization)
+        self.setup_admin_scope_permissions(UserScope.Committee)
         response = self.request("user.delete", {"id": 111})
         self.assert_status_code(response, 200)
         self.assert_model_not_exists("user/111")
@@ -547,8 +549,8 @@ class UserDeleteActionTest(ScopePermissionsTestMixin, BaseActionTestCase):
         )
 
     def test_delete_superadmin_with_1_meeting_by_oml_usermanager(self) -> None:
-        self.setup_admin_scope_permissions(UserScope.Organization)
         self.setup_scoped_user(UserScope.Meeting)
+        self.setup_admin_scope_permissions(UserScope.Organization)
         self.set_models(
             {
                 "user/111": {
@@ -618,3 +620,41 @@ class UserDeleteActionTest(ScopePermissionsTestMixin, BaseActionTestCase):
             "Cannot remove last admin from meeting(s) 1, 4",
             response.json["message"],
         )
+
+    def set_delete_meeting_member_comm_admin_as_group(self, bob_group: int) -> None:
+        self.create_meeting()
+        self.set_group_permissions(3, [Permissions.User.CAN_UPDATE])
+        self.create_meeting(4, {"committee_id": 60})
+        self.set_group_permissions(6, [Permissions.User.CAN_UPDATE])
+
+        alice_id = self.create_user("alice")
+        self.set_committee_management_level([60], alice_id)
+        self.set_user_groups(alice_id, [1])
+
+        bob_id = self.create_user("bob")
+        self.set_user_groups(bob_id, [bob_group])
+
+        self.login(bob_id)
+
+        response = self.request("user.delete", {"id": alice_id})
+        self.assert_status_code(response, 403)
+        self.assertEqual(
+            "You are not allowed to perform action user.delete. Missing permissions: OrganizationManagementLevel can_manage_users in organization 1 or CommitteeManagementLevel can_manage in committee 60",
+            response.json["message"],
+        )
+
+    def test_delete_meeting_member_comm_admin_as_same_meeting_admin(self) -> None:
+        self.set_delete_meeting_member_comm_admin_as_group(2)
+
+    def test_delete_meeting_member_comm_admin_as_same_meeting_user_manager(
+        self,
+    ) -> None:
+        self.set_delete_meeting_member_comm_admin_as_group(3)
+
+    def test_delete_meeting_member_comm_admin_as_different_meeting_admin(self) -> None:
+        self.set_delete_meeting_member_comm_admin_as_group(5)
+
+    def test_delete_meeting_member_comm_admin_as_different_meeting_user_manager(
+        self,
+    ) -> None:
+        self.set_delete_meeting_member_comm_admin_as_group(6)

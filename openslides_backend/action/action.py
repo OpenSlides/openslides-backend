@@ -19,7 +19,6 @@ from ..permissions.management_levels import (
 )
 from ..permissions.permission_helper import has_organization_management_level, has_perm
 from ..permissions.permissions import Permission
-from ..presenter.base import BasePresenter
 from ..services.database.commands import GetManyRequest
 from ..services.database.interface import Database
 from ..shared.exceptions import (
@@ -45,6 +44,7 @@ from ..shared.patterns import (
     transform_to_fqids,
 )
 from ..shared.typing import DeletedModel, HistoryInformation
+from ..shared.util import json_schema_error_to_str
 from .relations.relation_manager import RelationManager, RelationUpdates
 from .relations.typing import FieldUpdateElement, ListUpdateElement
 from .util.action_type import ActionType
@@ -331,7 +331,9 @@ class Action(BaseServiceProvider, metaclass=SchemaProvider):
                 }
             )
         except fastjsonschema.JsonSchemaException as exception:
-            raise ActionException(f"Action {self.name}: " + exception.message)
+            raise ActionException(
+                f"Action {self.name}: " + json_schema_error_to_str(exception)
+            )
 
     def base_update_instance(self, instance: dict[str, Any]) -> dict[str, Any]:
         """
@@ -439,6 +441,7 @@ class Action(BaseServiceProvider, metaclass=SchemaProvider):
                 self.apply_event(event)
                 events_by_type[event["type"]].append(event)
             information = self.get_full_history_information()
+            write_request.defer_constraints = self.get_defer_constraints()
             if self.is_sub_call:
                 write_request.information = information
             elif information:
@@ -746,7 +749,16 @@ class Action(BaseServiceProvider, metaclass=SchemaProvider):
     def get_on_success(self, action_data: ActionData) -> Callable[[], None] | None:
         """
         Can be overridden by actions to return a cleanup method to execute
-        after the result was successfully written to the DS.
+        after the result was successfully written to the DB and the connection was closed.
+        """
+        return None
+
+    def get_on_success_transaction_based(
+        self, action_data: ActionData
+    ) -> Callable[[], None] | None:
+        """
+        Can be overridden by actions to return a cleanup method to execute
+        after the result was successfully written to the DB.
         """
         return None
 
@@ -757,23 +769,21 @@ class Action(BaseServiceProvider, metaclass=SchemaProvider):
         """
         return None
 
-    def execute_presenter(
-        self, PresenterClass: type[BasePresenter], payload: Any
-    ) -> Any:
-        presenter_instance = PresenterClass(
-            payload,
-            self.services,
-            self.datastore,
-            self.logging,
-            self.user_id,
-        )
-        presenter_instance.validate()
-        return presenter_instance.get_result()
-
     def get_post_edit_function(self) -> EditFunction | None:
         """
         Returns a function that allows post-editing the action result
         with the return data from the database writer.
+        """
+        return None
+
+    def get_defer_constraints(self) -> list[str] | None:
+        """
+        Returns a list of contraints that should be deferred in the transaction.
+        Can be used for unique indexes on:
+            - simple fields
+            - multiple fields (unique_together and unique_together_strict)
+            - relation to relation
+            - generic-relation to relation
         """
         return None
 
