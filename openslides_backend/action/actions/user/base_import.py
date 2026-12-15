@@ -15,9 +15,6 @@ from .update import UserUpdate
 from ...util.typing import ActionData
 from ...mixins.idp_mixin import IDPMixin
 
-from ...util.crypto import get_random_password
-
-
 class BaseUserImport(BaseImportAction, IDPMixin):
     """
     Action to import a result from the action_worker.

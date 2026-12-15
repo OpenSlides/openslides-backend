@@ -69,7 +69,7 @@ class IDPMixin(Action):
         idp_admin_access_token = self._get_admin_key()
 
         try:
-            idp_org_id = self._get_organisation_id()
+            idp_org_id = self._get_organization_id()
             response = requests.get(
                 f'{self.idp_scim_route}{idp_org_id}/Users?filter=externalId eq "{str(user["id"])}"',
                 headers={
@@ -137,7 +137,7 @@ class IDPMixin(Action):
         email = user.get("email") or f"{username}@openslides.local"
         givenname = user.get("first_name") or username
         familyname = user.get("last_name") or username
-        idp_org_id = self._get_organisation_id()
+        idp_org_id = self._get_organization_id()
 
         try:
             ## Upload OS user to IDP
@@ -167,7 +167,7 @@ class IDPMixin(Action):
             return
 
         idp_admin_access_token = self._get_admin_key()
-        idp_org_id = self._get_organisation_id()
+        idp_org_id = self._get_organization_id()
 
         operations = []
         for ndx, user in enumerate(users):
@@ -223,7 +223,7 @@ class IDPMixin(Action):
     # Deletes the OIDC user belonging to the given os user.
     def delete_user(self, instance):
         idp_admin_access_token = self._get_admin_key()
-        idp_org_id = self._get_organisation_id()
+        idp_org_id = self._get_organization_id()
 
         try:
             # Request the users id from idp to have the correct id to build the SCIM delete url
@@ -303,7 +303,7 @@ class IDPMixin(Action):
 
     # Enables or disables login access in IDP for the user
     def set_user_enable_status(self, instance: dict[str, Any], enabled: bool) -> None:
-        idp_org_id = self._get_organisation_id()
+        idp_org_id = self._get_organization_id()
         idp_admin_access_token = self._get_admin_key()
 
         try:
@@ -352,7 +352,7 @@ class IDPMixin(Action):
     # An email will be send with necessary information
     # User will be logged out
     def force_reset_password(self, instance: dict[str, Any]) -> None:
-        idp_org_id = self._get_organisation_id()
+        idp_org_id = self._get_organization_id()
         idp_admin_access_token = self._get_admin_key()
 
         try:
@@ -390,7 +390,7 @@ class IDPMixin(Action):
 
     # Updates email of user
     def update_email(self, instance: dict[str, Any], email: str) -> None:
-        idp_org_id = self._get_organisation_id()
+        idp_org_id = self._get_organization_id()
         idp_admin_access_token = self._get_admin_key()
 
         try:
@@ -430,7 +430,7 @@ class IDPMixin(Action):
 
     # Updates username of user
     def update_username(self, instance: dict[str, Any], username: str) -> None:
-        idp_org_id = self._get_organisation_id()
+        idp_org_id = self._get_organization_id()
         idp_admin_access_token = self._get_admin_key()
 
         try:
@@ -469,7 +469,7 @@ class IDPMixin(Action):
             raise ActionException(f"Error updating username of user: {e}") from e
 
     def update_password(self, instance: dict[str, Any], password: str) -> None:
-        idp_org_id = self._get_organisation_id()
+        idp_org_id = self._get_organization_id()
         idp_admin_access_token = self._get_admin_key()
 
         try:
@@ -515,7 +515,7 @@ class IDPMixin(Action):
     def user_changes_password(
         self, instance: dict[str, Any], new_password: str, old_password: str
     ) -> None:
-        idp_org_id = self._get_organisation_id()
+        idp_org_id = self._get_organization_id()
         idp_admin_access_token = self._get_admin_key()
 
         try:
