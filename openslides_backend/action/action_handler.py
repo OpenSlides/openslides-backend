@@ -92,8 +92,6 @@ class ActionHandler(BaseHandler):
     Action handler. It is the concrete implementation of Action interface.
     """
 
-    MAX_RETRY = 3
-
     on_success: list[Callable[[], None]]
     on_success_transaction_based: list[Callable[[], None]]
 
@@ -273,20 +271,11 @@ class ActionHandler(BaseHandler):
         *args: Any,
     ) -> T:
         with make_span(self.env, "execute write requests"):
-            retries = 0
-            while True:
-                try:
-                    write_requests, data = get_write_requests(*args)
-                    if write_requests:
-                        results = self.datastore.write(write_requests)
-                        data = self.update_action_data_with_write_results(data, results)
-                    return data
-                except DatastoreLockedException as exception:
-                    retries += 1
-                    if retries >= self.MAX_RETRY:
-                        raise ActionException(exception.message)
-                    else:
-                        self.datastore.reset()
+            write_requests, data = get_write_requests(*args)
+            if write_requests:
+                results = self.datastore.write(write_requests)
+                data = self.update_action_data_with_write_results(data, results)
+            return data
 
     def update_action_data_with_write_results(
         self, data: T, results: dict[str, dict[str, Any]]
