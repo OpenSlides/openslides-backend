@@ -409,6 +409,10 @@ class UserMergeTogether(
                 "delegated_meeting_user_id",
             ),
         ]
+        entitled_user_relations_map = {
+            "meeting_user_id": "original_user_id",
+            "delegated_meeting_user_id": "original_delegated_user_id",
+        }
         for payload in meeting_user_update_payloads:
             for meeting_user_field, poll_entitled_user_field in relation_sides:
                 for id_ in payload.pop(meeting_user_field, []):
@@ -424,13 +428,27 @@ class UserMergeTogether(
                         [
                             "meeting_user_id",
                             "delegated_meeting_user_id",
-                            "original_meeting_user_id",
-                            "original_delegated_meeting_user_id",
+                            "original_user_id",
+                            "original_delegated_user_id",
                         ],
                     )
                 ]
             )["poll_entitled_user"]
+
             poll_entitled_user_payloads = []
+            mu_ids = set()
+            for db_user in db_entitled_users.values():
+                for current, original in entitled_user_relations_map.items():
+                    if original not in db_user and (
+                        current_value := db_user.get(current)
+                    ):
+                        mu_ids.add(current_value)
+            mu_id_to_user_id = self.datastore.filter(
+                "meeting_user",
+                FilterOperator("id", "in", list(mu_ids)),
+                ["user_id"],
+            )
+
             for id_, db_model in db_entitled_users.items():
                 instance_data = {}
                 for field in ["meeting_user_id", "delegated_meeting_user_id"]:
@@ -440,12 +458,14 @@ class UserMergeTogether(
                         )
                     ) and primary_mu_id != (db_mu_id := db_model.get(field)):
                         instance_data[field] = primary_mu_id
-                        original_value_field = f"original_{field}"
+                        original_value_field = entitled_user_relations_map[field]
                         if (
                             db_mu_id is not None
                             and original_value_field not in db_model
                         ):
-                            instance_data[original_value_field] = db_mu_id
+                            instance_data[original_value_field] = mu_id_to_user_id[
+                                db_mu_id
+                            ]["user_id"]
                 if instance_data:
                     poll_entitled_user_payloads.append({"id": id_, **instance_data})
             self.execute_other_action(

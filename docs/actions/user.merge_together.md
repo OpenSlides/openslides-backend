@@ -72,7 +72,7 @@ The secondary users are deleted.
 
 Any `poll_entitled_user` that has `meeting_user_id` or `delegated_meeting_user_id`
 set to the id of any secondary user's meeting_user will have this value moved into
-`original_meeting_user_id` or `original_delegated_meeting_user_id` respectively.
+`original_user_id` or `original_delegated_user_id` respectively.
 `meeting_user_id` or `delegated_meeting_user_id` will be replaced with the `meeting_user_id`
 of the primary user in this meeting.
 
@@ -88,8 +88,8 @@ becomes
 ```
   meeting_user_id: 2
   delegated_meeting_user_id: 10
-  original_meeting_user_id: 4
-  original_delegated_meeting_user_id: 7
+  original_user_id: 4
+  original_delegated_user_id: 7
 ```
 
 after two merges where for the first user with `meeting_user/4` was merged into user that has `meeting_user/2` in the same meeting and for the second user with `metting_user/7` was merged into user that has `meeting_user/10` in the same meeting.

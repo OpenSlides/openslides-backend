@@ -230,8 +230,8 @@ class MeetingUserMergeMixin(
                     "group_ids",
                     "structure_level_ids",
                     "poll_option_ids",
-                    "poll_entitled_user_ids",  # merge + update of original_meeting_user_id
-                    "poll_delegated_entitled_user_ids",  # merge + update of original_delegated_meeting_user_id
+                    "poll_entitled_user_ids",  # merge + update of original_user_id
+                    "poll_delegated_entitled_user_ids",  # merge + update of original_delegated_user_id
                     "acting_ballot_ids",  # throw error if conflict on same poll
                     "represented_ballot_ids",  # throw error if conflict on same poll
                 ],
