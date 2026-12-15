@@ -62,6 +62,7 @@ ALTER TYPE enum_meeting_motion_poll_projection_name_order_first RENAME TO enum_m
 ALTER TABLE meeting_t RENAME COLUMN motion_poll_projection_name_order_first TO poll_projection_name_order_first;
 ALTER TABLE meeting_t RENAME COLUMN motion_poll_projection_max_columns TO poll_projection_max_columns;
 ALTER TABLE poll_t RENAME COLUMN is_pseudoanonymized TO anonymized;
+ALTER TABLE poll_t ALTER COLUMN anonymized SET DEFAULT False;
 DROP VIEW "projector";
 ALTER TABLE projector_t RENAME COLUMN used_as_default_projector_for_poll_in_meeting_id TO used_as_default_projector_for_topic_poll_in_meeting_id;
 ALTER INDEX idx_projector_t_used_as_default_projector_for_poll_in_me446bdba RENAME TO idx_projector_t_used_as_default_projector_for_topic_pollb4f5002;
