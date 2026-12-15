@@ -2575,7 +2575,7 @@ class PollConfigStvScottish(Model):
 class PollEntitledUser(Model):
     collection = "poll_entitled_user"
     verbose_name = "poll entitled user"
-    unique_together_fields = ["poll_id, meeting_user_id"]
+    unique_together_fields = ["poll_id, meeting_user_id, original_user_id"]
 
     id = fields.IntegerField(required=True, constant=True)
     poll_id = fields.RelationField(
@@ -2588,8 +2588,8 @@ class PollEntitledUser(Model):
         to={"meeting_user": "poll_delegated_entitled_user_ids"}
     )
     present = fields.BooleanField(required=True)
-    original_meeting_user_id = fields.IntegerField()
-    original_delegated_meeting_user_id = fields.IntegerField()
+    original_user_id = fields.IntegerField()
+    original_delegated_user_id = fields.IntegerField()
 
 
 class PollOption(Model):

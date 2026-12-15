@@ -16,7 +16,7 @@ class PollEntitledUserUpdate(UpdateAction):
         optional_properties=[
             "meeting_user_id",
             "delegated_meeting_user_id",
-            "original_meeting_user_id",
-            "original_delegated_meeting_user_id",
+            "original_user_id",
+            "original_delegated_user_id",
         ]
     )
