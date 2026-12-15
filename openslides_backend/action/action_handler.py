@@ -134,7 +134,7 @@ class ActionHandler(BaseHandler):
             try:
                 payload_schema(payload)
             except fastjsonschema.JsonSchemaException as exception:
-                    raise ActionException(json_schema_error_to_str(exception))
+                raise ActionException(json_schema_error_to_str(exception))
 
             retry_count = int(self.env.ACTION_MAX_RETRIES or 1)
             retry_timeout = float(self.env.ACTION_RETRY_TIMEOUT or 0.4)
