@@ -439,8 +439,8 @@ class TestMigration104(BaseMigrationTestCase):
             **self._get_option_data(
                 2, 2, "poll_candidate_list/1", extra_data={"yes": 1, "no": 1}
             ),
-            **self._get_vote_data(3, 2, "Y"),
-            **self._get_vote_data(4, 2, "N", 2, 1),
+            **self._get_vote_data(11, 2, "Y"),
+            **self._get_vote_data(12, 2, "N", 2, 1),
             # Topic
             **get_topic_data(1),
             **self._get_poll_data(
@@ -451,7 +451,7 @@ class TestMigration104(BaseMigrationTestCase):
                 extra_data={
                     "min_votes_amount": 1,
                     "max_votes_amount": 3,
-                    "global_option_id": 6,
+                    "global_option_id": 14,
                     "global_yes": True,
                     "global_abstain": True,
                     "votescast": Decimal(3),
@@ -484,17 +484,17 @@ class TestMigration104(BaseMigrationTestCase):
                     ),
                 },
             ),
-            **self._get_option_data(3, 3, text="Option 3/1", extra_data={"no": 1}),
-            **self._get_option_data(4, 3, text="Option 3/2", extra_data={"no": 0}),
-            **self._get_option_data(5, 3, text="Option 3/3", extra_data={"no": 2}),
+            **self._get_option_data(11, 3, text="Option 3/1", extra_data={"no": 1}),
+            **self._get_option_data(12, 3, text="Option 3/2", extra_data={"no": 0}),
+            **self._get_option_data(13, 3, text="Option 3/3", extra_data={"no": 2}),
             **self._get_option_data(
-                6, 3, text="Nota-Option", extra_data={"yes": 1, "abstain": 1}
+                14, 3, text="Nota-Option", extra_data={"yes": 1, "abstain": 1}
             ),
-            **self._get_vote_data(5, 3, "N", 2, 1),
-            **self._get_vote_data(6, 5, "N", 2, 1),
-            **self._get_vote_data(7, 5, "N", 1, 1),
-            **self._get_vote_data(8, 6, "Y", 3, 3),
-            **self._get_vote_data(28, 6, "A"),
+            **self._get_vote_data(21, 11, "N", 2, 1),
+            **self._get_vote_data(22, 13, "N", 2, 1),
+            **self._get_vote_data(23, 13, "N", 1, 1),
+            **self._get_vote_data(24, 14, "Y", 3, 3),
+            **self._get_vote_data(25, 14, "A"),
             # Assignment with max_votes_per_option > 1
             **get_assignment_data(2),
             **self._get_poll_data(
@@ -530,15 +530,15 @@ class TestMigration104(BaseMigrationTestCase):
                     ),
                 },
             ),
-            **self._get_option_data(7, 4, "user/21", extra_data={"yes": 1}),
-            **self._get_option_data(8, 4, "user/22", extra_data={"yes": 2}),
-            **self._get_option_data(9, 4, "user/23", extra_data={"yes": 2}),
-            **self._get_vote_data(9, 7, "Y", 2, 2),
-            **self._get_vote_data(10, 8, "Y", 2, 2),
-            **self._get_vote_data(11, 9, "Y", 2, 2, 2),
-            **self._get_vote_data(12, 8, "Y", 1, 2, 1),
-            # Assignment with 'Y'/'N'
-            # Y
+            **self._get_option_data(16, 4, "user/21", extra_data={"yes": 1}),
+            **self._get_option_data(17, 4, "user/22", extra_data={"yes": 2}),
+            **self._get_option_data(18, 4, "user/23", extra_data={"yes": 2}),
+            **self._get_vote_data(31, 16, "Y", 2, 2),
+            **self._get_vote_data(32, 17, "Y", 2, 2),
+            **self._get_vote_data(33, 18, "Y", 2, 2, 2),
+            **self._get_vote_data(34, 17, "Y", 1, 2, 1),
+            # Assignments with Y/N
+            # Assignment with Y
             **get_assignment_data(3),
             **self._get_poll_data(
                 poll_id=5,
@@ -572,15 +572,15 @@ class TestMigration104(BaseMigrationTestCase):
                     ),
                 },
             ),
-            **self._get_option_data(10, 5, "user/21", extra_data={"yes": 1}),
-            **self._get_option_data(11, 5, "user/22", extra_data={"yes": 2}),
-            **self._get_vote_data(13, 10, "Y", 2, 2),
-            **self._get_vote_data(14, 11, "Y", 2, 2),
-            **self._get_vote_data(15, 11, "Y", 1, 1),
-            # N
+            **self._get_option_data(21, 5, "user/22", extra_data={"yes": 1}),
+            **self._get_option_data(22, 5, "user/21", extra_data={"yes": 2}),
+            **self._get_vote_data(41, 21, "Y", 2, 2),
+            **self._get_vote_data(42, 22, "Y", 2, 2),
+            **self._get_vote_data(43, 22, "Y", 1, 1),
+            # Assignment with N
             **get_assignment_data(4),
             **self._get_poll_data(
-                poll_id=7,
+                poll_id=6,
                 pollmethod="Y",
                 onehundred_percent_base="Y",
                 content_object_id="assignment/4",
@@ -610,15 +610,15 @@ class TestMigration104(BaseMigrationTestCase):
                     ),
                 },
             ),
-            **self._get_option_data(110, 7, "user/21", extra_data={"yes": 1}),
-            **self._get_option_data(111, 7, "user/22", extra_data={"yes": 2}),
-            **self._get_vote_data(113, 110, "Y", 2, 2),
-            **self._get_vote_data(114, 111, "Y", 2, 2),
-            **self._get_vote_data(115, 111, "Y", 1, 1),
+            **self._get_option_data(26, 6, "user/21", extra_data={"yes": 1}),
+            **self._get_option_data(27, 6, "user/22", extra_data={"yes": 2}),
+            **self._get_vote_data(51, 26, "Y", 2, 2),
+            **self._get_vote_data(52, 27, "Y", 2, 2),
+            **self._get_vote_data(53, 27, "Y", 1, 1),
             # Assignment - other
             **get_assignment_data(4),
             **self._get_poll_data(
-                poll_id=6,
+                poll_id=7,
                 pollmethod="YN",
                 onehundred_percent_base="entitled",
                 content_object_id="assignment/4",
@@ -626,7 +626,7 @@ class TestMigration104(BaseMigrationTestCase):
                 extra_data={
                     "min_votes_amount": 1,
                     "max_votes_amount": 4,
-                    "global_option_id": 15,
+                    "global_option_id": 39,
                     "global_abstain": True,
                     "votescast": Decimal(3),
                     "votesvalid": Decimal(3),
@@ -673,73 +673,62 @@ class TestMigration104(BaseMigrationTestCase):
                 },
             ),
             **self._get_option_data(
-                12,
-                6,
+                36,
+                7,
                 "user/21",
                 extra_data={"yes": 2, "no": 2, "abstain": 0, "weight": Decimal(1)},
             ),
             **self._get_option_data(
-                13,
-                6,
+                37,
+                7,
                 "user/22",
                 extra_data={"yes": 0, "no": 3, "abstain": 0, "weight": Decimal(1)},
             ),
             **self._get_option_data(
-                14,
-                6,
+                38,
+                7,
                 "user/23",
                 extra_data={"yes": 0, "no": 2, "abstain": 0, "weight": Decimal(1)},
             ),
             **self._get_option_data(
-                15,
-                6,
+                39,
+                7,
                 text="Global abstain",
                 extra_data={"abstain": 1, "weight": Decimal(1)},
             ),
-            **self._get_option_data(20, 6),
-            **self._get_vote_data(16, 12, "Y", 2, 1),
-            **self._get_vote_data(17, 13, "N", 2, 1),
-            **self._get_vote_data(18, 14, "N", 2, 1),
-            **self._get_vote_data(19, 12, "Y", 1, 1),
-            **self._get_vote_data(20, 13, "N", 1, 1),
-            **self._get_vote_data(21, 14, "N", 1, 1),
-            **self._get_vote_data(22, 12, "N", 3, 3),
-            **self._get_vote_data(23, 13, "N", 3, 3),
-            **self._get_vote_data(24, 12, "N"),
-            **self._get_vote_data(25, 15, "A"),
+            **self._get_option_data(40, 7),
+            **self._get_vote_data(61, 36, "Y", 2, 1),
+            **self._get_vote_data(62, 37, "N", 2, 1),
+            **self._get_vote_data(63, 38, "N", 2, 1),
+            **self._get_vote_data(64, 36, "Y", 1, 1),
+            **self._get_vote_data(65, 37, "N", 1, 1),
+            **self._get_vote_data(66, 38, "N", 1, 1),
+            **self._get_vote_data(67, 36, "N", 3, 3),
+            **self._get_vote_data(68, 37, "N", 3, 3),
+            **self._get_vote_data(69, 36, "N"),
+            **self._get_vote_data(70, 39, "A"),
         }
-
         self.create_entries(polls_data)
         self.make_migration_request(self.create_migration_manager())
 
         with os_conn_pool.connection() as conn:
             with conn.cursor() as cur:
-                for collection, last_value in (
-                    ("poll_ballot", 19),
-                    ("poll_ballot_user", 115),
-                    ("poll_config_approval", 2),
-                    ("poll_config_rating_score", 4),
-                    ("poll_config_selection", 7),
-                    ("poll_config_rating_approval", 6),
-                    ("poll_entitled_user", 25),
-                    ("poll_option", 114),
+                for collection, count, last_value in (
+                    ("poll_ballot", 19, 19),
+                    ("poll_ballot_user", 19, 70),
+                    ("poll_config_approval", 2, 2),
+                    ("poll_config_rating_score", 1, 4),
+                    ("poll_config_selection", 3, 6),
+                    ("poll_config_rating_approval", 1, 7),
+                    ("poll_entitled_user", 25, 25),
+                    ("poll_option", 17, 43),
                 ):
+                    self.assert_entries_count(cur, collection, count)
                     self.assert_content_not_none(
                         cur,
                         f"SELECT last_value FROM {collection}_t_id_seq;",
                         {"last_value": last_value},
                     )
-                for collection, count in (
-                    ("poll_ballot", 19),
-                    ("poll_ballot_user", 19),
-                    ("poll_config_approval", 2),
-                    ("poll_config_rating_score", 1),
-                    ("poll_config_selection", 3),
-                    ("poll_config_rating_approval", 1),
-                    ("poll_entitled_user", 25),
-                    ("poll_option", 17),
-                ):
-                    self.assert_entries_count(cur, collection, count)
                 for table_name in [
                     "aggregated_votes_m",
                     "poll_result_source_m",
@@ -902,9 +891,9 @@ class TestMigration104(BaseMigrationTestCase):
                                 "entitled_users_present": 2,
                             }
                         ),
-                        "option_ids": [112, 113, 114],
+                        "option_ids": [41, 42, 43],
                         "ballot_ids": [18, 19],
-                        "ballot_user_ids": [3, 4],
+                        "ballot_user_ids": [11, 12],
                         "entitled_user_ids": [4, 5, 6],
                     },
                     3: {
@@ -917,8 +906,8 @@ class TestMigration104(BaseMigrationTestCase):
                         "published": True,
                         "result": dumps(
                             {
-                                "3": "1.000000",
-                                "5": "2.000000",
+                                "11": "1.000000",
+                                "13": "2.000000",
                                 "nota": "1.000000",
                                 "empty": "1.000000",
                                 "total_ballots": 3,
@@ -926,9 +915,9 @@ class TestMigration104(BaseMigrationTestCase):
                                 "entitled_users_present": 4,
                             }
                         ),
-                        "option_ids": [3, 4, 5],
+                        "option_ids": [11, 12, 13],
                         "ballot_ids": [1, 2, 3, 4],
-                        "ballot_user_ids": [5, 7, 8, 28],
+                        "ballot_user_ids": [21, 23, 24, 25],
                         "entitled_user_ids": [7, 8, 9, 10],
                     },
                     4: {
@@ -941,17 +930,17 @@ class TestMigration104(BaseMigrationTestCase):
                         "published": True,
                         "result": dumps(
                             {
-                                "7": "1.000000",
-                                "8": "2.000000",
-                                "9": "2.000000",
+                                "16": "1.000000",
+                                "17": "2.000000",
+                                "18": "2.000000",
                                 "total_ballots": 2,
                                 "entitled_users": 3,
                                 "entitled_users_present": 2,
                             }
                         ),
-                        "option_ids": [7, 8, 9],
+                        "option_ids": [16, 17, 18],
                         "ballot_ids": [5, 6],
-                        "ballot_user_ids": [9, 12],
+                        "ballot_user_ids": [31, 34],
                         "entitled_user_ids": [11, 12, 13],
                     },
                     5: {
@@ -964,64 +953,64 @@ class TestMigration104(BaseMigrationTestCase):
                         "published": True,
                         "result": dumps(
                             {
-                                "10": "1.000000",
-                                "11": "2.000000",
+                                "21": "1.000000",
+                                "22": "2.000000",
                                 "total_ballots": 3,
                                 "entitled_users": 3,
                                 "entitled_users_present": 0,
                             }
                         ),
-                        "option_ids": [10, 11],
+                        "option_ids": [21, 22],
                         "ballot_ids": [7, 8],
-                        "ballot_user_ids": [13, 15],
+                        "ballot_user_ids": [41, 43],
                         "entitled_user_ids": [14, 15, 16],
                     },
-                    7: {
+                    6: {
                         **base_poll_fields,
                         "allow_empty": False,
-                        "config_id": "poll_config_selection/7",
+                        "config_id": "poll_config_selection/6",
                         "content_object_id": "assignment/4",
                         "visibility": "open",
                         "state": "finished",
                         "published": True,
                         "result": dumps(
                             {
-                                "110": "1.000000",
-                                "111": "2.000000",
+                                "26": "1.000000",
+                                "27": "2.000000",
                                 "total_ballots": 3,
                                 "entitled_users": 3,
                                 "entitled_users_present": 0,
                             }
                         ),
-                        "option_ids": [110, 111],
-                        "ballot_ids": [14, 15],
-                        "ballot_user_ids": [113, 115],
-                        "entitled_user_ids": [23, 24, 25],
+                        "option_ids": [26, 27],
+                        "ballot_ids": [9, 10],
+                        "ballot_user_ids": [51, 53],
+                        "entitled_user_ids": [17, 18, 19],
                     },
-                    6: {
+                    7: {
                         **base_poll_fields,
                         "allow_empty": True,
-                        "config_id": "poll_config_rating_approval/6",
+                        "config_id": "poll_config_rating_approval/7",
                         "content_object_id": "assignment/4",
                         "visibility": "open",
                         "state": "finished",
                         "published": False,
                         "result": dumps(
                             {
-                                "12": {"no": "2.000000", "yes": "2.000000"},
-                                "13": {"no": "3.000000"},
-                                "14": {"no": "2.000000"},
-                                "20": {},
+                                "36": {"no": "2.000000", "yes": "2.000000"},
+                                "37": {"no": "3.000000"},
+                                "38": {"no": "2.000000"},
+                                "40": {},
                                 "empty": "1.000000",
                                 "total_ballots": 3,
                                 "entitled_users": 6,
                                 "entitled_users_present": 4,
                             }
                         ),
-                        "option_ids": [12, 13, 14, 20],
-                        "ballot_ids": [9, 10, 11, 12, 13],
-                        "ballot_user_ids": [16, 19, 22, 24, 25],
-                        "entitled_user_ids": [17, 18, 19, 20, 21, 22],
+                        "option_ids": [36, 37, 38, 40],
+                        "ballot_ids": [11, 12, 13, 14, 15],
+                        "ballot_user_ids": [61, 64, 67, 69, 70],
+                        "entitled_user_ids": [20, 21, 22, 23, 24, 25],
                     },
                 },
                 "poll_config_approval": {
@@ -1059,8 +1048,8 @@ class TestMigration104(BaseMigrationTestCase):
                         "required_majority": "no_majority",
                         "display_chart": None,
                     },
-                    7: {
-                        "poll_id": 7,
+                    6: {
+                        "poll_id": 6,
                         "min_options_amount": 1,
                         "max_options_amount": 4,
                         "allow_nota": False,
@@ -1083,8 +1072,8 @@ class TestMigration104(BaseMigrationTestCase):
                     },
                 },
                 "poll_config_rating_approval": {
-                    6: {
-                        "poll_id": 6,
+                    7: {
+                        "poll_id": 7,
                         "min_options_amount": 1,
                         "max_options_amount": 4,
                         "max_yes_amount": None,
@@ -1226,7 +1215,7 @@ class TestMigration104(BaseMigrationTestCase):
                         "poll_id": 6,
                         "meeting_user_id": 101,
                         "delegated_meeting_user_id": None,
-                        "present": True,
+                        "present": False,
                         "original_user_id": None,
                         "original_delegated_user_id": None,
                     },
@@ -1242,43 +1231,19 @@ class TestMigration104(BaseMigrationTestCase):
                         "poll_id": 6,
                         "meeting_user_id": 103,
                         "delegated_meeting_user_id": None,
-                        "present": True,
+                        "present": False,
                         "original_user_id": None,
                         "original_delegated_user_id": None,
                     },
                     20: {
-                        "poll_id": 6,
-                        "meeting_user_id": 104,
-                        "delegated_meeting_user_id": 101,
-                        "present": True,
-                        "original_user_id": 14,
-                        "original_delegated_user_id": 22,
-                    },
-                    21: {
-                        "poll_id": 6,
-                        "meeting_user_id": 104,
-                        "delegated_meeting_user_id": 101,
-                        "present": True,
-                        "original_user_id": None,
-                        "original_delegated_user_id": None,
-                    },
-                    22: {
-                        "poll_id": 6,
-                        "meeting_user_id": None,
-                        "delegated_meeting_user_id": None,
-                        "present": False,
-                        "original_user_id": 17,
-                        "original_delegated_user_id": 41,
-                    },
-                    23: {
                         "poll_id": 7,
                         "meeting_user_id": 101,
                         "delegated_meeting_user_id": None,
-                        "present": False,
+                        "present": True,
                         "original_user_id": None,
                         "original_delegated_user_id": None,
                     },
-                    24: {
+                    21: {
                         "poll_id": 7,
                         "meeting_user_id": 102,
                         "delegated_meeting_user_id": 101,
@@ -1286,120 +1251,145 @@ class TestMigration104(BaseMigrationTestCase):
                         "original_user_id": None,
                         "original_delegated_user_id": None,
                     },
-                    25: {
+                    22: {
                         "poll_id": 7,
                         "meeting_user_id": 103,
                         "delegated_meeting_user_id": None,
-                        "present": False,
+                        "present": True,
                         "original_user_id": None,
                         "original_delegated_user_id": None,
                     },
+                    23: {
+                        "poll_id": 7,
+                        "meeting_user_id": 104,
+                        "delegated_meeting_user_id": 101,
+                        "present": True,
+                        "original_user_id": 14,
+                        "original_delegated_user_id": 22,
+                    },
+                    24: {
+                        "poll_id": 7,
+                        "meeting_user_id": 104,
+                        "delegated_meeting_user_id": 101,
+                        "present": True,
+                        "original_user_id": None,
+                        "original_delegated_user_id": None,
+                    },
+                    25: {
+                        "poll_id": 7,
+                        "meeting_user_id": None,
+                        "delegated_meeting_user_id": None,
+                        "present": False,
+                        "original_user_id": 17,
+                        "original_delegated_user_id": 41,
+                    },
                 },
                 "poll_option": {
-                    112: {
+                    41: {
                         "poll_id": 2,
                         "weight": 1,
                         "text": None,
                         "content_object_id": "user/21",
                     },
-                    113: {
+                    42: {
                         "poll_id": 2,
                         "weight": 2,
                         "text": None,
                         "content_object_id": "user/22",
                     },
-                    114: {
+                    43: {
                         "poll_id": 2,
                         "weight": 2,
                         "text": None,
                         "content_object_id": "user/23",
                     },
-                    3: {
+                    11: {
                         "poll_id": 3,
                         "weight": 10000,
                         "text": "Option 3/1",
                         "content_object_id": None,
                     },
-                    4: {
+                    12: {
                         "poll_id": 3,
                         "weight": 10000,
                         "text": "Option 3/2",
                         "content_object_id": None,
                     },
-                    5: {
+                    13: {
                         "poll_id": 3,
                         "weight": 10000,
                         "text": "Option 3/3",
                         "content_object_id": None,
                     },
-                    7: {
+                    16: {
                         "poll_id": 4,
                         "weight": 10000,
                         "text": None,
                         "content_object_id": "user/21",
                     },
-                    8: {
+                    17: {
                         "poll_id": 4,
                         "weight": 10000,
                         "text": None,
                         "content_object_id": "user/22",
                     },
-                    9: {
+                    18: {
                         "poll_id": 4,
                         "weight": 10000,
                         "text": None,
                         "content_object_id": "user/23",
                     },
-                    10: {
-                        "poll_id": 5,
-                        "weight": 10000,
-                        "text": None,
-                        "content_object_id": "user/21",
-                    },
-                    11: {
+                    21: {
                         "poll_id": 5,
                         "weight": 10000,
                         "text": None,
                         "content_object_id": "user/22",
                     },
-                    110: {
-                        "poll_id": 7,
+                    22: {
+                        "poll_id": 5,
                         "weight": 10000,
                         "text": None,
                         "content_object_id": "user/21",
                     },
-                    111: {
-                        "poll_id": 7,
+                    26: {
+                        "poll_id": 6,
+                        "weight": 10000,
+                        "text": None,
+                        "content_object_id": "user/21",
+                    },
+                    27: {
+                        "poll_id": 6,
                         "weight": 10000,
                         "text": None,
                         "content_object_id": "user/22",
                     },
-                    12: {
-                        "poll_id": 6,
+                    36: {
+                        "poll_id": 7,
                         "weight": 1,
                         "text": None,
                         "content_object_id": "user/21",
                     },
-                    13: {
-                        "poll_id": 6,
+                    37: {
+                        "poll_id": 7,
                         "weight": 1,
                         "text": None,
                         "content_object_id": "user/22",
                     },
-                    14: {
-                        "poll_id": 6,
+                    38: {
+                        "poll_id": 7,
                         "weight": 1,
                         "text": None,
                         "content_object_id": "user/23",
                     },
-                    20: {
-                        "poll_id": 6,
+                    40: {
+                        "poll_id": 7,
                         "weight": 10000,
                         "text": None,
                         "content_object_id": None,
                     },
                 },
                 "poll_ballot_user": {
+                    # Poll 1
                     1: {
                         "poll_id": 1,
                         "poll_ballot_id": 17,
@@ -1412,110 +1402,117 @@ class TestMigration104(BaseMigrationTestCase):
                         "represented_meeting_user_id": 102,
                         "acting_meeting_user_id": 101,
                     },
-                    3: {
+                    # Poll 2
+                    11: {
                         "poll_id": 2,
                         "poll_ballot_id": 19,
                         "represented_meeting_user_id": None,
                         "acting_meeting_user_id": None,
                     },
-                    4: {
+                    12: {
                         "poll_id": 2,
                         "poll_ballot_id": 18,
                         "represented_meeting_user_id": 102,
                         "acting_meeting_user_id": 101,
                     },
-                    5: {
+                    # Poll 3
+                    21: {
                         "poll_id": 3,
                         "poll_ballot_id": 1,
                         "represented_meeting_user_id": 102,
                         "acting_meeting_user_id": 101,
                     },
-                    7: {
+                    23: {
                         "poll_id": 3,
                         "poll_ballot_id": 2,
                         "represented_meeting_user_id": 101,
                         "acting_meeting_user_id": 101,
                     },
-                    8: {
+                    24: {
                         "poll_id": 3,
                         "poll_ballot_id": 3,
                         "represented_meeting_user_id": 103,
                         "acting_meeting_user_id": 103,
                     },
-                    9: {
-                        "poll_id": 4,
-                        "poll_ballot_id": 5,
-                        "represented_meeting_user_id": 102,
-                        "acting_meeting_user_id": 102,
-                    },
-                    12: {
-                        "poll_id": 4,
-                        "poll_ballot_id": 6,
-                        "represented_meeting_user_id": 101,
-                        "acting_meeting_user_id": 102,
-                    },
-                    13: {
-                        "poll_id": 5,
-                        "poll_ballot_id": 7,
-                        "represented_meeting_user_id": 102,
-                        "acting_meeting_user_id": 102,
-                    },
-                    15: {
-                        "poll_id": 5,
-                        "poll_ballot_id": 8,
-                        "represented_meeting_user_id": 101,
-                        "acting_meeting_user_id": 101,
-                    },
-                    113: {
-                        "poll_id": 7,
-                        "poll_ballot_id": 14,
-                        "represented_meeting_user_id": 102,
-                        "acting_meeting_user_id": 102,
-                    },
-                    115: {
-                        "poll_id": 7,
-                        "poll_ballot_id": 15,
-                        "represented_meeting_user_id": 101,
-                        "acting_meeting_user_id": 101,
-                    },
-                    16: {
-                        "poll_id": 6,
-                        "poll_ballot_id": 11,
-                        "represented_meeting_user_id": 102,
-                        "acting_meeting_user_id": 101,
-                    },
-                    19: {
-                        "poll_id": 6,
-                        "poll_ballot_id": 12,
-                        "represented_meeting_user_id": 101,
-                        "acting_meeting_user_id": 101,
-                    },
-                    22: {
-                        "poll_id": 6,
-                        "poll_ballot_id": 10,
-                        "represented_meeting_user_id": 103,
-                        "acting_meeting_user_id": 103,
-                    },
-                    24: {
-                        "poll_id": 6,
-                        "poll_ballot_id": 9,
-                        "represented_meeting_user_id": None,
-                        "acting_meeting_user_id": None,
-                    },
                     25: {
-                        "poll_id": 6,
-                        "poll_ballot_id": 13,
-                        "represented_meeting_user_id": None,
-                        "acting_meeting_user_id": None,
-                    },
-                    28: {
                         "poll_id": 3,
                         "poll_ballot_id": 4,
                         "represented_meeting_user_id": None,
                         "acting_meeting_user_id": None,
                     },
+                    # Poll 4
+                    31: {
+                        "poll_id": 4,
+                        "poll_ballot_id": 5,
+                        "represented_meeting_user_id": 102,
+                        "acting_meeting_user_id": 102,
+                    },
+                    34: {
+                        "poll_id": 4,
+                        "poll_ballot_id": 6,
+                        "represented_meeting_user_id": 101,
+                        "acting_meeting_user_id": 102,
+                    },
+                    # Poll 5
+                    41: {
+                        "poll_id": 5,
+                        "poll_ballot_id": 7,
+                        "represented_meeting_user_id": 102,
+                        "acting_meeting_user_id": 102,
+                    },
+                    43: {
+                        "poll_id": 5,
+                        "poll_ballot_id": 8,
+                        "represented_meeting_user_id": 101,
+                        "acting_meeting_user_id": 101,
+                    },
+                    # Poll 6
+                    51: {
+                        "poll_id": 6,
+                        "poll_ballot_id": 9,
+                        "represented_meeting_user_id": 102,
+                        "acting_meeting_user_id": 102,
+                    },
+                    53: {
+                        "poll_id": 6,
+                        "poll_ballot_id": 10,
+                        "represented_meeting_user_id": 101,
+                        "acting_meeting_user_id": 101,
+                    },
+                    # Poll 7
+                    61: {
+                        "poll_id": 7,
+                        "poll_ballot_id": 14,
+                        "represented_meeting_user_id": 102,
+                        "acting_meeting_user_id": 101,
+                    },
+                    64: {
+                        "poll_id": 7,
+                        "poll_ballot_id": 13,
+                        "represented_meeting_user_id": 101,
+                        "acting_meeting_user_id": 101,
+                    },
+                    67: {
+                        "poll_id": 7,
+                        "poll_ballot_id": 12,
+                        "represented_meeting_user_id": 103,
+                        "acting_meeting_user_id": 103,
+                    },
+                    69: {
+                        "poll_id": 7,
+                        "poll_ballot_id": 11,
+                        "represented_meeting_user_id": None,
+                        "acting_meeting_user_id": None,
+                    },
+                    70: {
+                        "poll_id": 7,
+                        "poll_ballot_id": 15,
+                        "represented_meeting_user_id": None,
+                        "acting_meeting_user_id": None,
+                    },
                 },
                 "poll_ballot": {
+                    # Poll 1
                     17: {
                         "poll_id": 1,
                         "value": "yes",
@@ -1530,151 +1527,157 @@ class TestMigration104(BaseMigrationTestCase):
                         "split": False,
                         "poll_ballot_user_id": 2,
                     },
+                    # Poll 2
                     19: {
                         "poll_id": 2,
                         "value": "yes",
                         "weight": Decimal(1),
                         "split": False,
-                        "poll_ballot_user_id": 3,
+                        "poll_ballot_user_id": 11,
                     },
                     18: {
                         "poll_id": 2,
                         "value": "no",
                         "weight": Decimal(1),
                         "split": False,
-                        "poll_ballot_user_id": 4,
+                        "poll_ballot_user_id": 12,
                     },
+                    # Poll 3
                     1: {
                         "poll_id": 3,
-                        "value": "3, 5",
+                        "value": "11, 13",
                         "weight": Decimal(1),
                         "split": False,
-                        "poll_ballot_user_id": 5,
+                        "poll_ballot_user_id": 21,
                     },
                     2: {
                         "poll_id": 3,
-                        "value": "5",
+                        "value": "13",
                         "weight": Decimal(1),
                         "split": False,
-                        "poll_ballot_user_id": 7,
+                        "poll_ballot_user_id": 23,
                     },
                     3: {
                         "poll_id": 3,
                         "value": "nota",
                         "weight": Decimal(1),
                         "split": False,
-                        "poll_ballot_user_id": 8,
+                        "poll_ballot_user_id": 24,
                     },
                     4: {
                         "poll_id": 3,
                         "value": None,
                         "weight": Decimal(1),
                         "split": False,
-                        "poll_ballot_user_id": 28,
+                        "poll_ballot_user_id": 25,
                     },
+                    # Poll 4
                     5: {
                         "poll_id": 4,
                         "value": dumps(
                             {
-                                "7": "1.000000",
-                                "8": "1.000000",
-                                "9": "2.000000",
+                                "16": "1.000000",
+                                "17": "1.000000",
+                                "18": "2.000000",
                             }
                         ),
                         "weight": Decimal(4),
                         "split": False,
-                        "poll_ballot_user_id": 9,
+                        "poll_ballot_user_id": 31,
                     },
                     6: {
                         "poll_id": 4,
-                        "value": dumps({"8": "1.000000"}),
+                        "value": dumps({"17": "1.000000"}),
                         "weight": Decimal(1),
                         "split": False,
-                        "poll_ballot_user_id": 12,
+                        "poll_ballot_user_id": 34,
                     },
+                    # Poll 5
                     7: {
                         "poll_id": 5,
-                        "value": "10, 11",
+                        "value": "21, 22",
                         "weight": Decimal(1),
                         "split": False,
-                        "poll_ballot_user_id": 13,
+                        "poll_ballot_user_id": 41,
                     },
                     8: {
                         "poll_id": 5,
-                        "value": "11",
+                        "value": "22",
                         "weight": Decimal(1),
                         "split": False,
-                        "poll_ballot_user_id": 15,
+                        "poll_ballot_user_id": 43,
                     },
-                    14: {
-                        "poll_id": 7,
-                        "value": "110, 111",
-                        "weight": Decimal(1),
-                        "split": False,
-                        "poll_ballot_user_id": 113,
-                    },
-                    15: {
-                        "poll_id": 7,
-                        "value": "111",
-                        "weight": Decimal(1),
-                        "split": False,
-                        "poll_ballot_user_id": 115,
-                    },
+                    # Poll 6
                     9: {
                         "poll_id": 6,
-                        "value": dumps(
-                            {
-                                "12": "no",
-                            }
-                        ),
+                        "value": "26, 27",
                         "weight": Decimal(1),
                         "split": False,
-                        "poll_ballot_user_id": 24,
+                        "poll_ballot_user_id": 51,
                     },
                     10: {
                         "poll_id": 6,
-                        "value": dumps(
-                            {
-                                "12": "no",
-                                "13": "no",
-                            }
-                        ),
+                        "value": "27",
                         "weight": Decimal(1),
                         "split": False,
-                        "poll_ballot_user_id": 22,
+                        "poll_ballot_user_id": 53,
                     },
+                    # Poll 7
                     11: {
-                        "poll_id": 6,
+                        "poll_id": 7,
                         "value": dumps(
                             {
-                                "12": "yes",
-                                "13": "no",
-                                "14": "no",
+                                "36": "no",
                             }
                         ),
                         "weight": Decimal(1),
                         "split": False,
-                        "poll_ballot_user_id": 16,
+                        "poll_ballot_user_id": 69,
                     },
                     12: {
-                        "poll_id": 6,
+                        "poll_id": 7,
                         "value": dumps(
                             {
-                                "12": "yes",
-                                "13": "no",
-                                "14": "no",
+                                "36": "no",
+                                "37": "no",
                             }
                         ),
                         "weight": Decimal(1),
                         "split": False,
-                        "poll_ballot_user_id": 19,
+                        "poll_ballot_user_id": 67,
                     },
                     13: {
-                        "poll_id": 6,
+                        "poll_id": 7,
+                        "value": dumps(
+                            {
+                                "36": "yes",
+                                "37": "no",
+                                "38": "no",
+                            }
+                        ),
+                        "weight": Decimal(1),
+                        "split": False,
+                        "poll_ballot_user_id": 64,
+                    },
+                    14: {
+                        "poll_id": 7,
+                        "value": dumps(
+                            {
+                                "36": "yes",
+                                "37": "no",
+                                "38": "no",
+                            }
+                        ),
+                        "weight": Decimal(1),
+                        "split": False,
+                        "poll_ballot_user_id": 61,
+                    },
+                    15: {
+                        "poll_id": 7,
                         "value": None,
                         "weight": Decimal(1),
                         "split": False,
-                        "poll_ballot_user_id": 25,
+                        "poll_ballot_user_id": 70,
                     },
                 },
             },
