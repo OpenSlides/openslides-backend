@@ -840,18 +840,41 @@ class Migration(DiffMixin, BaseMigration):
             INSERT INTO poll_entitled_user_t (
                 poll_id,
                 meeting_user_id,
-                present
+                delegated_meeting_user_id,
+                present,
+                original_meeting_user_id,
+                original_delegated_meeting_user_id
             )
             SELECT
-                poll_m.id,
-                meeting_user_t.id,
-                COALESCE((e->>'present')::boolean, FALSE)
-            FROM poll_m
-            CROSS JOIN LATERAL jsonb_array_elements(poll_m.entitled_users_at_stop) AS e
-            JOIN meeting_user_t
-                ON meeting_user_t.meeting_id = poll_m.meeting_id
-                AND meeting_user_t.user_id = (e->>'user_id')::integer
-            ORDER BY poll_m.id, meeting_user_t.id
+                p.id,
+                mu.id,
+                dmu.id,
+                COALESCE((e->>'present')::boolean, FALSE),
+                CASE
+                    WHEN (e->>'user_merged_into_id') IS NULL AND mu.id IS NOT NULL
+                    THEN NULL
+                    ELSE (e->>'user_id')::integer
+                END AS omu_id,
+                CASE
+                    WHEN (e->>'delegation_user_merged_into_id') IS NULL AND dmu.id IS NOT NULL
+                    THEN NULL
+                    ELSE (e->>'vote_delegated_to_user_id')::integer
+                END AS odmu_id
+            FROM poll_m p
+            CROSS JOIN LATERAL jsonb_array_elements(p.entitled_users_at_stop) AS e
+            LEFT JOIN meeting_user_t mu
+                ON mu.meeting_id = p.meeting_id
+                AND mu.user_id = COALESCE(
+                    (e->>'user_merged_into_id'),
+                    (e->>'user_id')
+                )::integer
+            LEFT JOIN meeting_user_t dmu
+                ON dmu.meeting_id = p.meeting_id
+                AND dmu.user_id = COALESCE(
+                    (e->>'delegation_user_merged_into_id'),
+                    (e->>'vote_delegated_to_user_id')
+                )::integer
+            ORDER BY p.id, mu.id, dmu.id, omu_id, odmu_id
             RETURNING id;
             """)
 
