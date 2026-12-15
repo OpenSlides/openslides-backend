@@ -109,6 +109,7 @@ class MediafileUploadActionTest(BaseActionTestCase):
                 "published_to_meetings_in_organization_id": 1,
             },
         )
+        self.media.upload_mediafile.assert_called_with(file_content, 2, "text/plain")
 
     def test_upload_organization_with_published_parent_create_meeting_mediafiles(
         self,
@@ -172,6 +173,7 @@ class MediafileUploadActionTest(BaseActionTestCase):
                 "meeting_mediafile_ids": [43, 44],
             },
         )
+        self.media.upload_mediafile.assert_called_with(file_content, 3, "text/plain")
         self.assert_model_exists(
             "meeting_mediafile/43",
             {
@@ -237,6 +239,7 @@ class MediafileUploadActionTest(BaseActionTestCase):
         )
         self.assert_status_code(response, 400)
         assert response.json["message"] == "Token should not be None."
+        self.media.upload_mediafile.assert_not_called()
 
     def test_create_cannot_guess_mimetype(self) -> None:
         self.create_meeting(110)
@@ -450,6 +453,7 @@ l,m,n,"""
             },
         )
         self.assert_status_code(response, 200)
+        self.media.upload_mediafile.assert_called_with(svg_content, 1, "image/svg+xml")
 
     def test_upload_png(self) -> None:
         self.create_meeting(110)
@@ -464,6 +468,7 @@ l,m,n,"""
             },
         )
         self.assert_status_code(response, 200)
+        self.media.upload_mediafile.assert_called_with(self.png_content, 1, "image/png")
 
     def test_upload_png_as_json(self) -> None:
         self.create_meeting(110)
@@ -482,6 +487,7 @@ l,m,n,"""
             f"{filename} does not have a file extension that matches the determined mimetype image/png.",
             response.json["message"],
         )
+        self.media.upload_mediafile.assert_not_called()
 
     def test_upload_ttf_mimetype_sfnt(self) -> None:
         """
@@ -504,6 +510,7 @@ l,m,n,"""
         self.assert_model_exists(
             "mediafile/1", {"filename": filename, "mimetype": "font/ttf"}
         )
+        self.media.upload_mediafile.assert_called_with(sfnt_content, 1, "font/ttf")
 
     def test_error_in_resource_upload(self) -> None:
         self.create_meeting(110)
@@ -541,6 +548,7 @@ l,m,n,"""
             "data must contain ['filename'] properties",
             response.json["message"],
         )
+        self.media.upload_mediafile.assert_not_called()
 
     def test_create_directory_parent_id_parent_not_directory(self) -> None:
         self.create_meeting()
@@ -558,6 +566,7 @@ l,m,n,"""
         )
         self.assert_status_code(response, 400)
         assert "Parent is not a directory." in response.json["message"]
+        self.media.upload_mediafile.assert_not_called()
 
     def test_create_directory_parent_id_owner_mismatch(self) -> None:
         self.create_meeting()
@@ -576,6 +585,7 @@ l,m,n,"""
         )
         self.assert_status_code(response, 400)
         assert "Owner and parent don't match." in response.json["message"]
+        self.media.upload_mediafile.assert_not_called()
 
     def test_create_directory_title_parent_id_unique(self) -> None:
         self.create_meeting()
@@ -597,6 +607,7 @@ l,m,n,"""
             'mediafile/8: duplicate key value violates unique constraint "unique_mediafile_title_parent_id_owner_id"',
             response.json["message"],
         )
+        self.media.upload_mediafile.assert_not_called()
 
     def test_create_root_title_owner_id_unique(self) -> None:
         self.create_meeting()
@@ -616,6 +627,7 @@ l,m,n,"""
             'mediafile/8: duplicate key value violates unique constraint "unique_mediafile_title_parent_id_owner_id"',
             response.json["message"],
         )
+        self.media.upload_mediafile.assert_not_called()
 
     def test_create_directory_owner_access_groups_dont_match(self) -> None:
         self.create_meeting()
@@ -633,6 +645,7 @@ l,m,n,"""
         )
         self.assert_status_code(response, 400)
         assert "Owner and access groups don't match." in response.json["message"]
+        self.media.upload_mediafile.assert_not_called()
 
     def test_upload_access_groups_on_orga_owner(self) -> None:
         self.create_meeting()
@@ -652,6 +665,7 @@ l,m,n,"""
             "access_group_ids is not allowed in organization mediafiles."
             in response.json["message"]
         )
+        self.media.upload_mediafile.assert_not_called()
 
     def test_upload_no_permissions(self) -> None:
         self.base_permission_test(
@@ -763,7 +777,6 @@ l,m,n,"""
             },
         )
         self.media.upload_mediafile.assert_called_with(file_content, 11, "text/plain")
-        self.media.delete_mediafile.assert_not_called()
         self.assert_model_exists(
             "group/112",
             {
@@ -772,7 +785,30 @@ l,m,n,"""
             },
         )
 
+    def test_upload_token_reserved(self) -> None:
+        self.create_mediafile(2, token="Reserved")
+        file_content = base64.b64encode(b"testtesttest").decode()
+        response = self.request_multi(
+            "mediafile.upload",
+            [
+                {
+                    "title": "title_xXRGTLAJ_fails",
+                    "owner_id": "organization/1",
+                    "filename": "fn_jumbo_fails.txt",
+                    "file": file_content,
+                    "token": "Reserved",
+                },
+            ],
+        )
+        self.assert_status_code(response, 400)
+        assert (
+            "mediafile/3: Mediafile with token 'Reserved' already exists."
+            == response.json["message"]
+        )
+        self.media.upload_mediafile.assert_not_called()
+
     def test_create_multi_second_fails(self) -> None:
+        self.create_mediafile(2, token="Reserved")
         self.create_meeting(110)
         self.create_mediafile(10, 110, is_directory=True)
         self.set_models(
@@ -781,10 +817,11 @@ l,m,n,"""
                     "meeting_id": 110,
                     "mediafile_id": 10,
                     "is_public": True,
-                },
+                }
             }
         )
         file_content = base64.b64encode(b"testtesttest").decode()
+        file_content2 = base64.b64encode(b"orga_file_that_shouldn't_be").decode()
         response = self.request_multi(
             "mediafile.upload",
             [
@@ -800,13 +837,17 @@ l,m,n,"""
                     "title": "title_xXRGTLAJ_fails",
                     "owner_id": "organization/1",
                     "filename": "fn_jumbo_fails.txt",
-                    "file": file_content,
+                    "file": file_content2,
+                    "token": "Reserved",
                 },
-            ]
+            ],
         )
         self.assert_status_code(response, 400)
-        self.media.upload_mediafile.assert_called_with(file_content, 11, "text/plain")
-        self.media.delete_mediafile.assert_called_with(11)
+        assert (
+            "mediafile/12: Mediafile with token 'Reserved' already exists."
+            == response.json["message"]
+        )
+        self.media.upload_mediafile.assert_not_called()
 
     def test_create_media_directory_group(self) -> None:
         self.create_meeting(110)

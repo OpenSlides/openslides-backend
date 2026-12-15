@@ -1,8 +1,9 @@
 import base64
 import mimetypes
+from collections.abc import Callable
 from datetime import datetime
 from io import BytesIO
-from typing import Any, TypedDict, cast, Callable
+from typing import Any, TypedDict, cast
 from zoneinfo import ZoneInfo
 
 import magic as python_magic
@@ -156,7 +157,6 @@ class MediafileUploadAction(MediafileCreateMixin, CreateAction):
                 f"{filename_} does not have a file extension that matches the determined mimetype {mc_mimetype}."
             )
         instance["filesize"] = len(decoded_file)
-        id_ = instance["id"]
         instance["mimetype"] = use_mimetype
         if instance["mimetype"] == "application/pdf":
             instance["pdf_information"] = Jsonb(self.get_pdf_information(decoded_file))
@@ -165,8 +165,8 @@ class MediafileUploadAction(MediafileCreateMixin, CreateAction):
             self.handle_meeting_meeting_mediafile_creation(meeting_id, instance)
         else:
             self.handle_orga_meeting_mediafile_creation(instance)
-        self.media.upload_mediafile(file_, id_, cast(str, use_mimetype))
-        return instance
+        instance["file_content"] = file_
+        return {key: value for key, value in instance.items() if key != "file_content"}
 
     def get_pdf_information(self, file_bytes: bytes) -> PDFInformation:
         bytes_io = BytesIO(file_bytes)
@@ -179,10 +179,14 @@ class MediafileUploadAction(MediafileCreateMixin, CreateAction):
                 "pages": 0,
                 "encrypted": True,
             }
-    
-    def get_on_failure(self, action_data: ActionData) -> Callable[[], None] | None:
-        def on_failure() -> None:
+
+    def get_on_success_transaction_based(
+        self, action_data: ActionData
+    ) -> Callable[[], None] | None:
+        def on_success() -> None:
             for date in action_data:
-                if id_ := date.get("id"):
-                    self.media.delete_mediafile(id_)
-        return on_failure
+                self.media.upload_mediafile(
+                    date["file_content"], date["id"], cast(str, date["mimetype"])
+                )
+
+        return on_success
