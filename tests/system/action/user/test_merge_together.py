@@ -1087,7 +1087,7 @@ class UserMergeTogether(BaseActionTestCase):
                 },
                 "poll_entitled_user/22": {
                     "poll_id": 1,
-                    "meeting_user_id": 15,
+                    "meeting_user_id": 12,
                     "delegated_meeting_user_id": 14,
                     "present": False,
                 },
@@ -1122,8 +1122,8 @@ class UserMergeTogether(BaseActionTestCase):
                     "meeting_user_id": 43,
                     "delegated_meeting_user_id": 43,
                     "present": False,
-                    "original_meeting_user_id": 65,
-                    "original_delegated_meeting_user_id": 134,
+                    "original_user_id": 65,
+                    "original_delegated_user_id": 134,
                 },
                 "group/7": {
                     "meeting_user_ids": [75],
@@ -1143,8 +1143,8 @@ class UserMergeTogether(BaseActionTestCase):
                     "poll_id": 6,
                     "meeting_user_id": 75,
                     "present": True,
-                    "original_meeting_user_id": 57,
-                    "original_delegated_meeting_user_id": 99,
+                    "original_user_id": 57,
+                    "original_delegated_user_id": 99,
                 },
                 "poll_ballot/16": {"value": "10", "poll_id": 6},
                 "poll_ballot_user/6": {
@@ -1191,7 +1191,7 @@ class UserMergeTogether(BaseActionTestCase):
                 "poll_option_ids": [1, 4],
                 "acting_ballot_ids": [1, 2, 3],
                 "represented_ballot_ids": [1, 3],
-                "poll_entitled_user_ids": [21, 23],
+                "poll_entitled_user_ids": [21, 22, 23],
             },
         )
         self.assert_model_exists(
@@ -1271,8 +1271,8 @@ class UserMergeTogether(BaseActionTestCase):
                 "present": True,
                 "meeting_user_id": 12,
                 "delegated_meeting_user_id": 15,
-                "original_meeting_user_id": 14,
-                "original_delegated_meeting_user_id": None,
+                "original_user_id": 4,
+                "original_delegated_user_id": None,
             },
         )
         self.assert_model_exists(
@@ -1281,18 +1281,18 @@ class UserMergeTogether(BaseActionTestCase):
                 "present": True,
                 "meeting_user_id": 12,
                 "delegated_meeting_user_id": 12,
-                "original_meeting_user_id": None,
-                "original_delegated_meeting_user_id": None,
+                "original_user_id": None,
+                "original_delegated_user_id": None,
             },
         )
         self.assert_model_exists(
             "poll_entitled_user/22",
             {
                 "present": False,
-                "meeting_user_id": 15,
+                "meeting_user_id": 12,
                 "delegated_meeting_user_id": 12,
-                "original_meeting_user_id": None,
-                "original_delegated_meeting_user_id": 14,
+                "original_user_id": None,
+                "original_delegated_user_id": 4,
             },
         )
         self.assert_model_exists(
@@ -1301,8 +1301,8 @@ class UserMergeTogether(BaseActionTestCase):
                 "present": False,
                 "meeting_user_id": 42,
                 "delegated_meeting_user_id": 42,
-                "original_meeting_user_id": 65,
-                "original_delegated_meeting_user_id": 134,
+                "original_user_id": 65,
+                "original_delegated_user_id": 134,
             },
         )
         self.assert_model_exists(
@@ -1311,8 +1311,8 @@ class UserMergeTogether(BaseActionTestCase):
                 "present": True,
                 "meeting_user_id": 75,
                 "delegated_meeting_user_id": None,
-                "original_meeting_user_id": 57,
-                "original_delegated_meeting_user_id": 99,
+                "original_user_id": 57,
+                "original_delegated_user_id": 99,
             },
         )
         self.assert_model_exists(
@@ -1321,8 +1321,8 @@ class UserMergeTogether(BaseActionTestCase):
                 "present": True,
                 "meeting_user_id": 106 + add_to_creatable_ids,
                 "delegated_meeting_user_id": None,
-                "original_meeting_user_id": 73,
-                "original_delegated_meeting_user_id": None,
+                "original_user_id": 3,
+                "original_delegated_user_id": None,
             },
         )
 

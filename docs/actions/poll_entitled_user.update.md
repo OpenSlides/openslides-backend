@@ -8,8 +8,8 @@
 // Optional
     meeting_user_id: Id,
     delegated_meeting_user_id: Id,
-    original_meeting_user_id: number,
-    original_delegated_meeting_user_id: number,
+    original_user_id: number,
+    original_delegated_user_id: number,
 }
 ```
 ## Internal action
