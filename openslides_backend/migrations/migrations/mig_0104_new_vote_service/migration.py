@@ -842,8 +842,8 @@ class Migration(DiffMixin, BaseMigration):
                 meeting_user_id,
                 delegated_meeting_user_id,
                 present,
-                original_meeting_user_id,
-                original_delegated_meeting_user_id
+                original_user_id,
+                original_delegated_user_id
             )
             SELECT
                 p.id,
