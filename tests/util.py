@@ -31,7 +31,7 @@ class IDPPayloadMock:
     def __init__(self, claims: dict):
         self.sub = claims.get("sub", "")  # User ID
         self.sid = claims.get("sid", "")  # Session ID
-        self.os_id = claims.get("os_id", "")  # OS User ID
+        self.external_id = claims.get("external_id", "")  # OS User ID
 
 class AuthData(TypedDict, total=False):
     """
@@ -65,7 +65,7 @@ class Client(WerkzeugClient):
         claims = {
             "sub": sub,
             "sid": sid,
-            "os_id": user_id,
+            "external_id": user_id,
             "aud": mock_client_id,
         }
 

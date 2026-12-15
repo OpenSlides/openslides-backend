@@ -93,7 +93,7 @@ def get_name_of_idp_user(session, idp_id) -> str:
 # Creates an IDP user for given OS user. Returns idp id of newly created user.
 # Throws error, if an idp user of given username already exists
 def migrate_and_create_user(
-    requestSession, organization_id, username, os_id, email, password
+    requestSession, organization_id, username, external_id, email, password
 ) -> str:
     idp_id = ""
     human = {
@@ -113,8 +113,8 @@ def migrate_and_create_user(
                 "human": human,
                 "metadata": [
                     {
-                        "key": "os_id",
-                        "value": base64.b64encode(str(os_id).encode("utf-8")).decode(
+                        "key": "external_id",
+                        "value": base64.b64encode(str(external_id).encode("utf-8")).decode(
                             "ascii"
                         ),
                     },
@@ -147,10 +147,10 @@ def user_stress_test(users_to_add) -> None:
         username = "user-" + str(i)
         password = "$argon2id$v=19$m=65536,t=3,p=4$OXRxaWhTU2JnNkFvdnBDRg$Hqd6Us8drdCsBo3gpYth0Q"
         email = "user-" + str(i) + "@email.com"
-        os_id = i
+        external_id = i
 
         migrate_and_create_user(
-            session, organization_id, username, os_id, email, password
+            session, organization_id, username, external_id, email, password
         )
 
 
@@ -172,7 +172,7 @@ def main() -> None:
                 password = user[1]
                 email = user[2]
                 existing_idp_id = user[3]
-                os_id = user[4]
+                external_id = user[4]
 
                 if not email:
                     email = f"{username}@openslides.local"
@@ -183,7 +183,7 @@ def main() -> None:
 
                     # Upload OS user to IDP
                     idp_user_id = migrate_and_create_user(
-                        session, organization_id, username, os_id, email, password
+                        session, organization_id, username, external_id, email, password
                     )
                 else:
                     logger.warning(
@@ -195,7 +195,7 @@ def main() -> None:
                     if idp_username == "":
                         # No user with that id exists at all, create new one
                         idp_user_id = migrate_and_create_user(
-                            session, organization_id, username, os_id, email, password
+                            session, organization_id, username, external_id, email, password
                         )
                     elif idp_username != username:
                         # IDP User exists, but is different from OS User

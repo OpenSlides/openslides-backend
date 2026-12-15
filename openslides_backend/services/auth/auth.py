@@ -21,7 +21,7 @@ class IDPPayload:
     def __init__(self, claims: dict):
         self.sub = claims.get("sub", "")  # User ID
         self.sid = claims.get("sid", "")  # Session ID
-        self.external_id = claims.get("externalId", "")  # OS User ID
+        self.external_id = claims.get("external_id", "")  # OS User ID
         self.preferred_username = claims.get("preferred_username", "")  # User Name
         self.azp = claims.get("azp", "")  # Client name
         self.exp = claims.get("exp", 0)  # Expirery Date
@@ -155,14 +155,14 @@ class AuthenticationOIDC(AuthenticationService):
         payload = IDPPayload(self._extract_claims(token_string))
 
         if not payload or not payload.sub or not payload.external_id:
-            return (0, "")
+            return 0
 
         if len(self.datastore.filter(
             collection="blocked_sessions",
             filter_=FilterOperator("session_id", "=", payload.sub),
             mapped_fields=["id"]
         )) > 0:
-            return (0, "")
+            return 0
 
         return int(payload.external_id)
 
