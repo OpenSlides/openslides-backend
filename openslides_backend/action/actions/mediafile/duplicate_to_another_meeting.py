@@ -1,4 +1,5 @@
 import re
+from collections.abc import Callable
 from datetime import datetime
 from typing import Any
 from zoneinfo import ZoneInfo
@@ -61,7 +62,7 @@ class MediafileDuplicateToAnotherMeetingAction(MediafileCreateMixin, CreateActio
         )
 
     def update_instance(self, instance: dict[str, Any]) -> dict[str, Any]:
-        origin_id = instance.pop("origin_id")
+        origin_id = instance["origin_id"]
         origin_instance = self.datastore.get(
             fqid_from_collection_and_id(self.model.collection, origin_id),
             FIELDS,
@@ -76,9 +77,19 @@ class MediafileDuplicateToAnotherMeetingAction(MediafileCreateMixin, CreateActio
         if raw_pdf_information and not isinstance(raw_pdf_information, Jsonb):
             instance["pdf_information"] = Jsonb(raw_pdf_information)
 
-        if not instance.get("is_directory"):
-            self.media.duplicate_mediafile(origin_id, instance["id"])
-        return instance
+        return {key: value for key, value in instance.items() if key != "origin_id"}
+
+    def get_on_success_transaction_based(
+        self, action_data: ActionData
+    ) -> Callable[[], None] | None:
+        def on_success() -> None:
+            for instance in action_data:
+                if not instance.get("is_directory"):
+                    self.media.duplicate_mediafile(
+                        instance["origin_id"], instance["id"]
+                    )
+
+        return on_success
 
     def ensure_unique_title_within_parent(self, instance: dict[str, Any]) -> None:
         """

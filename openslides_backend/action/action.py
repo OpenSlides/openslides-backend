@@ -115,6 +115,10 @@ class Action(BaseServiceProvider, metaclass=SchemaProvider):
     cascaded_actions_history: HistoryInformation
     internal: bool
 
+    _sub_action_on_success: list[Callable[[], None]]
+    _sub_action_on_success_transaction_based: list[Callable[[], None]]
+    _sub_action_on_failure: list[Callable[[], None]]
+
     def __init__(
         self,
         services: Services,
@@ -138,6 +142,9 @@ class Action(BaseServiceProvider, metaclass=SchemaProvider):
         self.events = []
         self.results = []
         self.cascaded_actions_history = {}
+        self._sub_action_on_success = []
+        self._sub_action_on_success_transaction_based = []
+        self._sub_action_on_failure = []
 
     def perform(
         self,
@@ -738,6 +745,7 @@ class Action(BaseServiceProvider, metaclass=SchemaProvider):
             write_request, action_results = action.perform(
                 action_data, self.user_id, internal=True, is_sub_call=True
             )
+            self.extend_sub_action_success_functions(action, action_data)
             if write_request:
                 self.events.extend(write_request.events)
                 if not skip_history and write_request.information:
@@ -745,6 +753,21 @@ class Action(BaseServiceProvider, metaclass=SchemaProvider):
                         self.cascaded_actions_history, write_request.information
                     )
             return action_results
+
+    def extend_sub_action_success_functions(
+        self, action: "Action", action_data: ActionData
+    ) -> None:
+        self._sub_action_on_success.extend(action._sub_action_on_success)
+        self._sub_action_on_success_transaction_based.extend(
+            action._sub_action_on_success_transaction_based
+        )
+        self._sub_action_on_failure.extend(action._sub_action_on_failure)
+        if on_success := action.get_on_success(action_data):
+            self._sub_action_on_success.append(on_success)
+        if on_success := action.get_on_success_transaction_based(action_data):
+            self._sub_action_on_success_transaction_based.append(on_success)
+        if on_failure := action.get_on_failure(action_data):
+            self._sub_action_on_failure.append(on_failure)
 
     def get_on_success(self, action_data: ActionData) -> Callable[[], None] | None:
         """
@@ -760,6 +783,47 @@ class Action(BaseServiceProvider, metaclass=SchemaProvider):
         Can be overridden by actions to return a cleanup method to execute
         after the result was successfully written to the DB.
         """
+        return None
+
+    def get_full_on_success(self, action_data: ActionData) -> Callable[[], None] | None:
+        on_success = self.get_on_success(action_data)
+        if on_success or self._sub_action_on_success:
+
+            def full_on_success() -> None:
+                for sub_on_success in self._sub_action_on_success:
+                    sub_on_success()
+                if on_success:
+                    on_success()
+
+            return full_on_success
+        return None
+
+    def get_full_on_success_transaction_based(
+        self, action_data: ActionData
+    ) -> Callable[[], None] | None:
+        on_success = self.get_on_success_transaction_based(action_data)
+        if on_success or self._sub_action_on_success_transaction_based:
+
+            def full_on_success() -> None:
+                for sub_on_success in self._sub_action_on_success_transaction_based:
+                    sub_on_success()
+                if on_success:
+                    on_success()
+
+            return full_on_success
+        return None
+
+    def get_full_on_failure(self, action_data: ActionData) -> Callable[[], None] | None:
+        on_failure = self.get_on_failure(action_data)
+        if on_failure or self._sub_action_on_failure:
+
+            def full_on_failure() -> None:
+                for sub_on_failure in self._sub_action_on_failure:
+                    sub_on_failure()
+                if on_failure:
+                    on_failure()
+
+            return full_on_failure
         return None
 
     def get_on_failure(self, action_data: ActionData) -> Callable[[], None] | None:
