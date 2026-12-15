@@ -1919,6 +1919,23 @@ class TestMigration104(BaseMigrationTestCase):
         self.make_migration_request(self.create_migration_manager())
 
         expected_data = {}
+        defaults = {
+            "assignment": {
+                "method": "selection.yes",
+                "visibility": "secret",
+                "onehundred_percent_base": "valid",
+            },
+            "motion": {
+                "method": "approval.yes_no_abstain",
+                "visibility": "secret",
+                "onehundred_percent_base": "yes_no_abstain",
+            },
+            "topic": {
+                "method": "selection.yes",
+                "visibility": "manually",
+                "onehundred_percent_base": "yes_no_abstain",
+            },
+        }
         for i, data in enumerate(
             (
                 {},
@@ -1954,27 +1971,21 @@ class TestMigration104(BaseMigrationTestCase):
             expected_data[i + 1] = {
                 "meeting_id": i + 1,
                 "used_as_assignment_poll_config_in_meeting_id": i + 1,
-                "method": "selection.yes",
-                "visibility": "secret",
-                "onehundred_percent_base": "valid",
+                **defaults["assignment"],
                 **data.get("assignment", {}),
                 **data.get("all", {}),
             }
             expected_data[i + 8] = {
                 "meeting_id": i + 1,
                 "used_as_motion_poll_config_in_meeting_id": i + 1,
-                "method": "approval.yes_no_abstain",
-                "visibility": "secret",
-                "onehundred_percent_base": "yes_no_abstain",
+                **defaults["motion"],
                 **data.get("motion", {}),
                 **data.get("all", {}),
             }
             expected_data[i + 15] = {
                 "meeting_id": i + 1,
                 "used_as_topic_poll_config_in_meeting_id": i + 1,
-                "method": "selection.yes",
-                "visibility": "manually",
-                "onehundred_percent_base": "yes_no_abstain",
+                **defaults["topic"],
                 **data.get("topic", {}),
                 **data.get("all", {}),
             }
