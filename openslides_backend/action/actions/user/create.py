@@ -100,24 +100,8 @@ class UserCreate(
     def get_on_success(self, action_data: ActionData) -> Callable[[], None] | None:
         def on_success() -> None:
             try:
-                # Fetch initial password, if one is present
-                password_is_encrypted = action_data[0].get("is_encrypted")
-
-                # Create IDP account
-                idp_id = self.create_user(
-                    action_data[0], action_data[0].get("initial_password"), password_is_encrypted, False
-                )
-                # Debug: Create magic link
-                magicLinkURL = self.create_magic_link(idp_id, "1")
-
-                # Debug: Send magic link
-                self.send_magic_link_to(magicLinkURL, action_data[0].get("email"), action_data[0].get("username"))
-
-                # Debug: Create password reset link
-                #resetLinkURL = self.generate_password_reset_link(idp_id)
-
-                # Debug: Send password reset link
-                #self.send_password_reset_to(resetLinkURL, action_data[0].get("email"), action_data[0].get("username"))
+                # Create IDP account(s)
+                self.create_user_bulk(action_data)
             except Exception as e:
                 self.logger.error(
                     f"Couldn't create IDP user after OS user was created: {e}"

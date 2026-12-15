@@ -190,10 +190,7 @@ class UserUpdate(
                     self.update_username(action_data[0], action_data[0].get("username"))
 
                 if "is_active" in action_data[0]:
-                    self.set_user_enable_status(
-                        action_data[0], action_data[0].get("is_active")
-                    )
-                    self.revoke_all_sessions_of_user(action_data[0])
+                    self.set_user_enable_status(action_data[0], action_data[0].get("is_active"))
 
                 if "email" in action_data[0]:
                     self.update_email(action_data[0], action_data[0].get("email"))

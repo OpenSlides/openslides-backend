@@ -21,7 +21,11 @@ class IDPPayload:
     def __init__(self, claims: dict):
         self.sub = claims.get("sub", "")  # User ID
         self.sid = claims.get("sid", "")  # Session ID
-        self.os_id = claims.get("os_id", "")  # OS User ID
+        self.external_id = claims.get("externalId", "")  # OS User ID
+        self.preferred_username = claims.get("preferred_username", "")  # User Name
+        self.azp = claims.get("azp", "")  # Client name
+        self.exp = claims.get("exp", 0)  # Expirery Date
+        self.iss = claims.get("iss", "")  # Issuer URL
 
 
 class AuthenticationOIDC(AuthenticationService):
@@ -150,7 +154,7 @@ class AuthenticationOIDC(AuthenticationService):
         token_string = auth_header[len("Bearer: ") :]
         payload = IDPPayload(self._extract_claims(token_string))
 
-        if not payload.sub or not payload.os_id:
+        if not payload or not payload.sub or not payload.external_id:
             return (0, "")
 
         if len(self.datastore.filter(
@@ -160,8 +164,7 @@ class AuthenticationOIDC(AuthenticationService):
         )) > 0:
             return (0, "")
 
-
-        return int(payload.os_id)
+        return int(payload.external_id)
 
     def decode_logout_token(self, encoded_logout_token: str) -> str:
         # Extract session ID
