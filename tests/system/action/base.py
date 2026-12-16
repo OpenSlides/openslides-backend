@@ -322,9 +322,13 @@ class BaseActionTestCase(BaseSystemTestCase):
         """
         last_information = self.get_last_history_information(fqid)
         if information is None:
-            assert not last_information
+            assert (
+                not last_information
+            ), f"History information {fqid}: {information} found."
         else:
-            assert last_information
+            assert (
+                last_information
+            ), f"History information {fqid}: {information} not found."
             self.assertEqual(last_information, information)
 
     def assert_history_information_contains(
