@@ -1,8 +1,17 @@
+from collections.abc import Iterator
+from contextlib import contextmanager
 from datetime import datetime
+from typing import Any
+from unittest.mock import patch
 from zoneinfo import ZoneInfo
+
+from psycopg.errors import DeadlockDetected
 
 from openslides_backend.permissions.management_levels import OrganizationManagementLevel
 from openslides_backend.permissions.permissions import Permissions
+from openslides_backend.services.postgresql.db_connection_handling import (
+    ConnectionContext,
+)
 from openslides_backend.shared.util import ONE_ORGANIZATION_FQID
 from tests.system.action.base import BaseActionTestCase
 
@@ -658,3 +667,68 @@ class UserDeleteActionTest(ScopePermissionsTestMixin, BaseActionTestCase):
         self,
     ) -> None:
         self.set_delete_meeting_member_comm_admin_as_group(6)
+
+    def test_delete_separately(self) -> None:
+        self.create_model("user/111", {"username": "pom"})
+        self.create_model("user/112", {"username": "baer"})
+        response = self.request_json(
+            [
+                {
+                    "action": "user.delete",
+                    "data": [{"id": 111}, {"id": 113}, {"id": 112}],
+                }
+            ],
+            atomic=False,
+        )
+
+        self.assert_status_code(response, 200)
+        assert response.json["results"] == [
+            {
+                "success": False,
+                "message": "Model 'user/113' does not exist.",
+            },
+            [None, None],
+        ]
+        self.assert_model_not_exists("user/111")
+        self.assert_model_not_exists("user/112")
+        self.assert_history_information("user/111", ["Account deleted"])
+        self.assert_history_information("user/112", ["Account deleted"])
+
+    def test_delete_separately_database_error(self) -> None:
+        self.create_model("user/111", {"username": "pom"})
+        self.create_model("user/112", {"username": "baer"})
+        with deadlock_on_first_commit():
+            response = self.request_json(
+                [
+                    {
+                        "action": "user.delete",
+                        "data": [{"id": 111}, {"id": 112}],
+                    }
+                ],
+                atomic=False,
+            )
+
+        self.assert_status_code(response, 200)
+        assert response.json["results"] == [
+            {
+                "success": False,
+                "message": "Unexpected error in database.",
+            },
+            [None],
+        ]
+        self.assert_model_exists("user/111", {})
+        self.assert_model_not_exists("user/112")
+        self.assert_history_information("user/111", None)
+        self.assert_history_information("user/112", ["Account deleted"])
+
+
+@contextmanager
+def deadlock_on_first_commit() -> Iterator[None]:
+    original = ConnectionContext.commit
+
+    def commit(self: Any) -> None:
+        ConnectionContext.commit = original  # type: ignore [method-assign]
+        raise DeadlockDetected("Nii!!")
+
+    with patch.object(ConnectionContext, "commit", commit):
+        yield
