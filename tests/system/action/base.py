@@ -61,6 +61,7 @@ class BaseActionTestCase(BaseSystemTestCase):
         anonymous: bool = False,
         lang: str | None = None,
         internal: bool | None = None,
+        atomic: bool = True,
     ) -> Response:
         return self.request_multi(
             action,
@@ -68,6 +69,7 @@ class BaseActionTestCase(BaseSystemTestCase):
             anonymous=anonymous,
             lang=lang,
             internal=internal,
+            atomic=atomic,
         )
 
     def request_multi(
@@ -77,6 +79,7 @@ class BaseActionTestCase(BaseSystemTestCase):
         anonymous: bool = False,
         lang: str | None = None,
         internal: bool | None = None,
+        atomic: bool = True,
     ) -> Response:
         ActionClass = actions_map.get(action)
         if internal is None:
@@ -93,6 +96,7 @@ class BaseActionTestCase(BaseSystemTestCase):
             anonymous=anonymous,
             lang=lang,
             internal=internal,
+            atomic=atomic,
         )
         if response.status_code == 200:
             results = response.json.get("results", [])

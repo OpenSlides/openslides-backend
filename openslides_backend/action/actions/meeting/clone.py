@@ -1,3 +1,4 @@
+from collections.abc import Callable
 from datetime import datetime, timezone
 from decimal import Decimal
 from typing import Any, cast
@@ -54,6 +55,7 @@ class MeetingClone(MeetingImport):
     action_name = "clone"
 
     def prefetch(self, action_data: ActionData) -> None:
+        self.mediafile_ids: list[int] = []
         self.datastore.get_many(
             [
                 GetManyRequest(
@@ -315,8 +317,17 @@ class MeetingClone(MeetingImport):
         for mediafile in mediafiles.values():
             if not mediafile.get("is_directory"):
                 self.media.duplicate_mediafile(
-                    mediafile["id"], self.replace_map["mediafile"][mediafile["id"]]
+                    mediafile["id"],
+                    target_id := self.replace_map["mediafile"][mediafile["id"]],
                 )
+                self.mediafile_ids.append(target_id)
+
+    def get_on_failure(self, action_data: ActionData) -> Callable[[], None] | None:
+        def on_failure() -> None:
+            for mediafile_id in self.mediafile_ids:
+                self.media.delete_mediafile(mediafile_id)
+
+        return on_failure
 
     def append_extra_events(
         self, events: list[Event], json_data: dict[str, Any]

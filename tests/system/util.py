@@ -88,6 +88,9 @@ def create_test_application(view: type[View]) -> OpenSlidesBackendWSGIApplicatio
         side_effect=side_effect_for_upload_method
     )
     mock_media_service.upload_resource = Mock(side_effect=side_effect_for_upload_method)
+    mock_media_service.duplicate_mediafile = Mock(
+        side_effect=side_effect_for_duplicate_method
+    )
     services.media = MagicMock(return_value=mock_media_service)
 
     return create_base_test_application(view, services, env)
@@ -102,6 +105,12 @@ def side_effect_for_upload_method(
         == "RG8gbWUgYSBmYXZvdXIgYW5kIHRyaWdnZXIgYSBtb2NrIG1lZGlhc2VydmljZSBlcnJvciwgd2lsbCB5b3U/"
     ):
         raise MediaServiceException("Mocked error on media service upload")
+
+
+def side_effect_for_duplicate_method(id_: int, target_id: int, **kwargs: Any) -> None:
+    # Check against 1337 version of 'Error'
+    if id_ == 32202:
+        raise MediaServiceException("Mocked error on media service duplicate")
 
 
 def get_route_path(route_function: RouteFunction, name: str = "") -> str:

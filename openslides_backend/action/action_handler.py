@@ -94,6 +94,7 @@ class ActionHandler(BaseHandler):
 
     MAX_RETRY = 3
 
+    on_failure: list[Callable[[], None]]
     on_success: list[Callable[[], None]]
     on_success_transaction_based: list[Callable[[], None]]
 
@@ -141,6 +142,7 @@ class ActionHandler(BaseHandler):
             retry_count = int(self.env.ACTION_MAX_RETRIES or 1)
             retry_timeout = float(self.env.ACTION_RETRY_TIMEOUT or 0.4)
             for attempt in range(1, retry_count + 1):
+                self.on_failure = []
                 self.on_success = []
                 self.on_success_transaction_based = []
                 results: ActionsResponseResults = []
@@ -148,54 +150,64 @@ class ActionHandler(BaseHandler):
                 if attempt > 1:
                     self.logger.warning(f"Retry attempt #{attempt}:/n{payload}.")
                 try:
-                    with get_new_os_conn() as conn:
-                        self.datastore = ExtendedDatabase(conn, self.logging, self.env)
-                        if atomic:
-                            results = self.execute_write_requests(
-                                self.parse_actions, payload
+                    try:
+                        with get_new_os_conn() as conn:
+                            self.datastore = ExtendedDatabase(
+                                conn, self.logging, self.env
                             )
-                        else:
-
-                            def transform_to_list(
-                                tuple: tuple[WriteRequest | None, ActionResults | None],
-                            ) -> tuple[list[WriteRequest], ActionResults | None]:
-                                return (
-                                    [tuple[0]] if tuple[0] is not None else [],
-                                    tuple[1],
+                            if atomic:
+                                results = self.execute_write_requests(
+                                    self.parse_actions, payload
                                 )
+                            else:
 
-                            tmp_on_success_transaction_based = list(
-                                self.on_success_transaction_based
-                            )
-                            tmp_on_success = list(self.on_success)
-                            for element in payload:
-                                try:
-                                    result = self.execute_write_requests(
-                                        lambda e: transform_to_list(
-                                            self.perform_action(e)
-                                        ),
-                                        element,
+                                def transform_to_list(
+                                    tuple: tuple[
+                                        WriteRequest | None, ActionResults | None
+                                    ],
+                                ) -> tuple[list[WriteRequest], ActionResults | None]:
+                                    return (
+                                        [tuple[0]] if tuple[0] is not None else [],
+                                        tuple[1],
                                     )
-                                    results.append(result)
-                                    tmp_on_success_transaction_based = list(
-                                        self.on_success_transaction_based
-                                    )
-                                    tmp_on_success = list(self.on_success)
-                                except ActionException as exception:
-                                    self.on_success_transaction_based = (
-                                        tmp_on_success_transaction_based
-                                    )
-                                    self.on_success = tmp_on_success
-                                    error = cast(ActionError, exception.get_json())
-                                    results.append(error)
-                                self.datastore.reset()
 
-                        # execute database cleanup methods
-                        for on_success in self.on_success_transaction_based:
-                            on_success()
+                                tmp_on_success_transaction_based = list(
+                                    self.on_success_transaction_based
+                                )
+                                tmp_on_success = list(self.on_success)
+                                for element in payload:
+                                    try:
+                                        result = self.execute_write_requests(
+                                            lambda e: transform_to_list(
+                                                self.perform_action(e)
+                                            ),
+                                            element,
+                                        )
+                                        results.append(result)
+                                        tmp_on_success_transaction_based = list(
+                                            self.on_success_transaction_based
+                                        )
+                                        tmp_on_success = list(self.on_success)
+                                    except ActionException as exception:
+                                        self.on_success_transaction_based = (
+                                            tmp_on_success_transaction_based
+                                        )
+                                        self.on_success = tmp_on_success
+                                        error = cast(ActionError, exception.get_json())
+                                        results.append(error)
+                                    self.datastore.reset()
+
+                            # execute database cleanup methods
+                            for on_success in self.on_success_transaction_based:
+                                on_success()
+                    except Exception as e:
+                        for on_failure in self.on_failure:
+                            on_failure()
+                        self.on_failure = []
+                        self.logger.error(str(e))
+                        raise e
                 except RaiseException as e:
                     # This is raised at the end of transaction as the constraint trigger has to be initially deferred.
-                    self.logger.error(str(e))
                     if len(msg_lis := str(e).split(": ")) > 1 and msg_lis[1].startswith(
                         "NOT NULL CONSTRAINT VIOLATED"
                     ):
@@ -205,7 +217,6 @@ class ActionHandler(BaseHandler):
                         raise InvalidData(str(e).split("\nCONTEXT:")[0]) from e
                 except ForeignKeyViolation as e:
                     # This is raised at the end of transaction as the constraint trigger has to be initially deferred.
-                    self.logger.error(str(e))
                     pattern = r'Key\s*\(\w+_id\)=\((\d+)\).*?"(\w+)_t"'
                     if match := re.search(pattern, e.args[0]):
                         error_fqid = fqid_from_collection_and_id(
@@ -214,26 +225,21 @@ class ActionHandler(BaseHandler):
                         raise ModelDoesNotExist(error_fqid) from e
                     raise e
                 except DatabaseInternalException as e:
-                    self.logger.error(str(e))
                     if attempt == retry_count:
                         raise e
                 except DeadlockDetected as e:
-                    self.logger.error(str(e))
                     if attempt == retry_count:
                         raise DatabaseInternalException(
                             f"{summarize_action_names(payload)}: Deadlock detected."
                         ) from e
                 except SerializationFailure as e:
-                    self.logger.error(str(e))
                     if attempt == retry_count:
                         raise DatabaseInternalException(
                             "Database operation failed due to concurrent conflicting actions. Please try again later."
                         ) from e
                 except DatabaseError as e:
-                    self.logger.error(str(e))
                     raise DatabaseException("Psycopg encountered a new problem.") from e
                 except InterfaceError as e:
-                    self.logger.error(str(e))
                     raise DatabaseException(
                         "The user encountered a new problem with psycopg."
                     ) from e
@@ -400,6 +406,7 @@ class ActionHandler(BaseHandler):
             # -1: error which cannot be directly associated with a single action data
             if action.index > -1:
                 exception.action_data_error_index = action.index
-            if on_failure := action.get_full_on_failure(action_data):
-                on_failure()
             raise exception
+        finally:
+            if on_failure := action.get_full_on_failure(action_data):
+                self.on_failure.append(on_failure)

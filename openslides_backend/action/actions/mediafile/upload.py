@@ -17,12 +17,13 @@ from ....models.models import Mediafile, MeetingMediafile
 from ....permissions.permissions import Permissions
 from ....shared.exceptions import ActionException
 from ....shared.filters import And, FilterOperator
+from ....shared.interfaces.write_request import WriteRequest
 from ....shared.patterns import KEYSEPARATOR
 from ...action import original_instances
 from ...generics.create import CreateAction
 from ...util.default_schema import DefaultSchema
 from ...util.register import register_action
-from ...util.typing import ActionData
+from ...util.typing import ActionData, ActionResults
 from .delete import MediafileDelete
 from .mixins import MediafileCreateMixin
 
@@ -48,6 +49,16 @@ class MediafileUploadAction(MediafileCreateMixin, CreateAction):
         },
     )
     permission = Permissions.Mediafile.CAN_MANAGE
+
+    def perform(
+        self,
+        action_data: ActionData,
+        user_id: int,
+        internal: bool = False,
+        is_sub_call: bool = False,
+    ) -> tuple[WriteRequest | None, ActionResults | None]:
+        self.mediafile_ids: list[int] = []
+        return super().perform(action_data, user_id, internal, is_sub_call)
 
     @original_instances
     def get_updated_instances(self, action_data: ActionData) -> ActionData:
@@ -157,6 +168,7 @@ class MediafileUploadAction(MediafileCreateMixin, CreateAction):
                 f"{filename_} does not have a file extension that matches the determined mimetype {mc_mimetype}."
             )
         instance["filesize"] = len(decoded_file)
+        id_ = instance["id"]
         instance["mimetype"] = use_mimetype
         if instance["mimetype"] == "application/pdf":
             instance["pdf_information"] = Jsonb(self.get_pdf_information(decoded_file))
@@ -165,8 +177,9 @@ class MediafileUploadAction(MediafileCreateMixin, CreateAction):
             self.handle_meeting_meeting_mediafile_creation(meeting_id, instance)
         else:
             self.handle_orga_meeting_mediafile_creation(instance)
-        instance["file_content"] = file_
-        return {key: value for key, value in instance.items() if key != "file_content"}
+        self.media.upload_mediafile(file_, id_, cast(str, use_mimetype))
+        self.mediafile_ids.append(id_)
+        return instance
 
     def get_pdf_information(self, file_bytes: bytes) -> PDFInformation:
         bytes_io = BytesIO(file_bytes)
@@ -180,13 +193,9 @@ class MediafileUploadAction(MediafileCreateMixin, CreateAction):
                 "encrypted": True,
             }
 
-    def get_on_success_transaction_based(
-        self, action_data: ActionData
-    ) -> Callable[[], None] | None:
-        def on_success() -> None:
-            for date in action_data:
-                self.media.upload_mediafile(
-                    date["file_content"], date["id"], cast(str, date["mimetype"])
-                )
+    def get_on_failure(self, action_data: ActionData) -> Callable[[], None] | None:
+        def on_failure() -> None:
+            for id_ in self.mediafile_ids:
+                self.media.delete_mediafile(id_)
 
-        return on_success
+        return on_failure

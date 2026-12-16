@@ -1,6 +1,7 @@
 import base64
 from datetime import datetime
 from textwrap import dedent
+from unittest.mock import MagicMock, call
 from zoneinfo import ZoneInfo
 
 import simplejson as json
@@ -607,7 +608,10 @@ l,m,n,"""
             'mediafile/8: duplicate key value violates unique constraint "unique_mediafile_title_parent_id_owner_id"',
             response.json["message"],
         )
-        self.media.upload_mediafile.assert_not_called()
+        self.assertEqual(self.media.upload_mediafile.call_count, 1)
+        self.assertEqual(self.media.delete_mediafile.call_count, 1)
+        self.media.upload_mediafile.assert_called_with(file_content, 8, "text/plain")
+        self.media.delete_mediafile.assert_called_with(8)
 
     def test_create_root_title_owner_id_unique(self) -> None:
         self.create_meeting()
@@ -627,7 +631,8 @@ l,m,n,"""
             'mediafile/8: duplicate key value violates unique constraint "unique_mediafile_title_parent_id_owner_id"',
             response.json["message"],
         )
-        self.media.upload_mediafile.assert_not_called()
+        self.media.upload_mediafile.assert_called_with(file_content, 8, "text/plain")
+        self.media.delete_mediafile.assert_called_with(8)
 
     def test_create_directory_owner_access_groups_dont_match(self) -> None:
         self.create_meeting()
@@ -805,7 +810,8 @@ l,m,n,"""
             "mediafile/3: Mediafile with token 'Reserved' already exists."
             == response.json["message"]
         )
-        self.media.upload_mediafile.assert_not_called()
+        self.media.upload_mediafile.assert_called_with(file_content, 3, "text/plain")
+        self.media.delete_mediafile.assert_called_with(3)
 
     def test_create_multi_second_fails(self) -> None:
         self.create_mediafile(2, token="Reserved")
@@ -822,6 +828,8 @@ l,m,n,"""
         )
         file_content = base64.b64encode(b"testtesttest").decode()
         file_content2 = base64.b64encode(b"orga_file_that_shouldn't_be").decode()
+        self.media.upload_mediafile = MagicMock()
+        self.media.delete_mediafile = MagicMock()
         response = self.request_multi(
             "mediafile.upload",
             [
@@ -847,7 +855,18 @@ l,m,n,"""
             "mediafile/12: Mediafile with token 'Reserved' already exists."
             == response.json["message"]
         )
-        self.media.upload_mediafile.assert_not_called()
+        self.assertEqual(self.media.upload_mediafile.call_count, 2)
+        self.assertEqual(self.media.delete_mediafile.call_count, 2)
+        self.media.upload_mediafile.assert_has_calls(
+            calls=[
+                call(file_content, 11, "text/plain"),
+                call(file_content2, 12, "text/plain"),
+            ],
+            any_order=True,
+        )
+        self.media.delete_mediafile.assert_has_calls(
+            calls=[call(11), call(12)], any_order=True
+        )
 
     def test_create_media_directory_group(self) -> None:
         self.create_meeting(110)
