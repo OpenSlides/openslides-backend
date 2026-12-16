@@ -446,6 +446,7 @@ class BaseMigrationTestCase(TestCase):
                             ),
                         ),
                         [*model_data.values()],
+                        prepare=False,
                     )
                 if intermediate_tables_data:
                     self.write_into_intermediate_table(curs, intermediate_tables_data)
@@ -491,6 +492,7 @@ class BaseMigrationTestCase(TestCase):
                             id=sql.Placeholder(),
                         ),
                         [*data.values(), id_],
+                        prepare=False,
                     )
                 if intermediate_tables_data:
                     self.write_into_intermediate_table(curs, intermediate_tables_data)
@@ -525,6 +527,7 @@ class BaseMigrationTestCase(TestCase):
                     for data_item in data
                     for target_value in data_item.values()
                 ],
+                prepare=False,
             )
 
     def check_entries(
