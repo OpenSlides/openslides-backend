@@ -201,7 +201,7 @@ class TestMigration104(BaseMigrationTestCase):
     def _create_meeting_with_users(
         self,
         user_ids: list[int],
-        group_ids: list[int],
+        add_to_group_ids: list[int],
         extra_data: dict[FullQualifiedId, PartialModel] = {},
         meeting_id: int = 1,
     ) -> None:
@@ -306,9 +306,9 @@ class TestMigration104(BaseMigrationTestCase):
         """
         self._create_users([21, 22, 23])
         self._create_meeting_with_users(
-            [1, 2, 3, 4],
-            [1],
-            {
+            user_ids=[1, 2, 3, 4],
+            add_to_group_ids=[1],
+            extra_data={
                 "meeting/1": {
                     "assignment_poll_default_method": "yna",
                     "assignment_poll_default_onehundred_percent_base": "YNA",
@@ -379,9 +379,16 @@ class TestMigration104(BaseMigrationTestCase):
                     ),
                 },
             ),
-            **self._get_option_data(1, 1, "motion/1", extra_data={"yes": 1, "no": 1}),
-            **self._get_vote_data(1, 1, "Y"),
-            **self._get_vote_data(2, 1, "N", 2, 1),
+            **self._get_option_data(
+                1,
+                poll_id=1,
+                content_object_id="motion/1",
+                extra_data={"yes": 1, "no": 1},
+            ),
+            **self._get_vote_data(1, option_id=1, value="Y"),
+            **self._get_vote_data(
+                2, option_id=1, value="N", user_id=2, delegated_user_id=1
+            ),
             # Assignment with poll_candidate_list
             **get_assignment_data(1),
             **self._get_poll_data(
@@ -437,10 +444,15 @@ class TestMigration104(BaseMigrationTestCase):
                 "poll_candidate_list_id": 1,
             },
             **self._get_option_data(
-                2, 2, "poll_candidate_list/1", extra_data={"yes": 1, "no": 1}
+                2,
+                poll_id=2,
+                content_object_id="poll_candidate_list/1",
+                extra_data={"yes": 1, "no": 1},
             ),
-            **self._get_vote_data(11, 2, "Y"),
-            **self._get_vote_data(12, 2, "N", 2, 1),
+            **self._get_vote_data(11, option_id=2, value="Y"),
+            **self._get_vote_data(
+                12, option_id=2, value="N", user_id=2, delegated_user_id=1
+            ),
             # Topic
             **get_topic_data(1),
             **self._get_poll_data(
@@ -484,17 +496,31 @@ class TestMigration104(BaseMigrationTestCase):
                     ),
                 },
             ),
-            **self._get_option_data(11, 3, text="Option 3/1", extra_data={"no": 1}),
-            **self._get_option_data(12, 3, text="Option 3/2", extra_data={"no": 0}),
-            **self._get_option_data(13, 3, text="Option 3/3", extra_data={"no": 2}),
             **self._get_option_data(
-                14, 3, text="Nota-Option", extra_data={"yes": 1, "abstain": 1}
+                11, poll_id=3, text="Option 3/1", extra_data={"no": 1}
             ),
-            **self._get_vote_data(21, 11, "N", 2, 1),
-            **self._get_vote_data(22, 13, "N", 2, 1),
-            **self._get_vote_data(23, 13, "N", 1, 1),
-            **self._get_vote_data(24, 14, "Y", 3, 3),
-            **self._get_vote_data(25, 14, "A"),
+            **self._get_option_data(
+                12, poll_id=3, text="Option 3/2", extra_data={"no": 0}
+            ),
+            **self._get_option_data(
+                13, poll_id=3, text="Option 3/3", extra_data={"no": 2}
+            ),
+            **self._get_option_data(
+                14, poll_id=3, text="Nota-Option", extra_data={"yes": 1, "abstain": 1}
+            ),
+            **self._get_vote_data(
+                21, option_id=11, value="N", user_id=2, delegated_user_id=1
+            ),
+            **self._get_vote_data(
+                22, option_id=13, value="N", user_id=2, delegated_user_id=1
+            ),
+            **self._get_vote_data(
+                23, option_id=13, value="N", user_id=1, delegated_user_id=1
+            ),
+            **self._get_vote_data(
+                24, option_id=14, value="Y", user_id=3, delegated_user_id=3
+            ),
+            **self._get_vote_data(25, option_id=14, value="A"),
             # Assignment with max_votes_per_option > 1
             **get_assignment_data(2),
             **self._get_poll_data(
@@ -530,13 +556,27 @@ class TestMigration104(BaseMigrationTestCase):
                     ),
                 },
             ),
-            **self._get_option_data(16, 4, "user/21", extra_data={"yes": 1}),
-            **self._get_option_data(17, 4, "user/22", extra_data={"yes": 2}),
-            **self._get_option_data(18, 4, "user/23", extra_data={"yes": 2}),
-            **self._get_vote_data(31, 16, "Y", 2, 2),
-            **self._get_vote_data(32, 17, "Y", 2, 2),
-            **self._get_vote_data(33, 18, "Y", 2, 2, 2),
-            **self._get_vote_data(34, 17, "Y", 1, 2, 1),
+            **self._get_option_data(
+                16, poll_id=4, content_object_id="user/21", extra_data={"yes": 1}
+            ),
+            **self._get_option_data(
+                17, poll_id=4, content_object_id="user/22", extra_data={"yes": 2}
+            ),
+            **self._get_option_data(
+                18, poll_id=4, content_object_id="user/23", extra_data={"yes": 2}
+            ),
+            **self._get_vote_data(
+                31, option_id=16, value="Y", user_id=2, delegated_user_id=2
+            ),
+            **self._get_vote_data(
+                32, option_id=17, value="Y", user_id=2, delegated_user_id=2
+            ),
+            **self._get_vote_data(
+                33, option_id=18, value="Y", user_id=2, delegated_user_id=2, weight=2
+            ),
+            **self._get_vote_data(
+                34, option_id=17, value="Y", user_id=1, delegated_user_id=2, weight=1
+            ),
             # Assignments with Y/N
             # Assignment with Y
             **get_assignment_data(3),
@@ -572,11 +612,21 @@ class TestMigration104(BaseMigrationTestCase):
                     ),
                 },
             ),
-            **self._get_option_data(21, 5, "user/22", extra_data={"yes": 1}),
-            **self._get_option_data(22, 5, "user/21", extra_data={"yes": 2}),
-            **self._get_vote_data(41, 21, "Y", 2, 2),
-            **self._get_vote_data(42, 22, "Y", 2, 2),
-            **self._get_vote_data(43, 22, "Y", 1, 1),
+            **self._get_option_data(
+                21, poll_id=5, content_object_id="user/22", extra_data={"yes": 1}
+            ),
+            **self._get_option_data(
+                22, poll_id=5, content_object_id="user/21", extra_data={"yes": 2}
+            ),
+            **self._get_vote_data(
+                41, option_id=21, value="Y", user_id=2, delegated_user_id=2
+            ),
+            **self._get_vote_data(
+                42, option_id=22, value="Y", user_id=2, delegated_user_id=2
+            ),
+            **self._get_vote_data(
+                43, option_id=22, value="Y", user_id=1, delegated_user_id=1
+            ),
             # Assignment with N
             **get_assignment_data(4),
             **self._get_poll_data(
@@ -610,11 +660,21 @@ class TestMigration104(BaseMigrationTestCase):
                     ),
                 },
             ),
-            **self._get_option_data(26, 6, "user/21", extra_data={"yes": 1}),
-            **self._get_option_data(27, 6, "user/22", extra_data={"yes": 2}),
-            **self._get_vote_data(51, 26, "Y", 2, 2),
-            **self._get_vote_data(52, 27, "Y", 2, 2),
-            **self._get_vote_data(53, 27, "Y", 1, 1),
+            **self._get_option_data(
+                26, poll_id=6, content_object_id="user/21", extra_data={"yes": 1}
+            ),
+            **self._get_option_data(
+                27, poll_id=6, content_object_id="user/22", extra_data={"yes": 2}
+            ),
+            **self._get_vote_data(
+                51, option_id=26, value="Y", user_id=2, delegated_user_id=2
+            ),
+            **self._get_vote_data(
+                52, option_id=27, value="Y", user_id=2, delegated_user_id=2
+            ),
+            **self._get_vote_data(
+                53, option_id=27, value="Y", user_id=1, delegated_user_id=1
+            ),
             # Assignment - other
             **get_assignment_data(4),
             **self._get_poll_data(
@@ -674,39 +734,55 @@ class TestMigration104(BaseMigrationTestCase):
             ),
             **self._get_option_data(
                 36,
-                7,
-                "user/21",
+                poll_id=7,
+                content_object_id="user/21",
                 extra_data={"yes": 2, "no": 2, "abstain": 0, "weight": Decimal(1)},
             ),
             **self._get_option_data(
                 37,
-                7,
-                "user/22",
+                poll_id=7,
+                content_object_id="user/22",
                 extra_data={"yes": 0, "no": 3, "abstain": 0, "weight": Decimal(1)},
             ),
             **self._get_option_data(
                 38,
-                7,
-                "user/23",
+                poll_id=7,
+                content_object_id="user/23",
                 extra_data={"yes": 0, "no": 2, "abstain": 0, "weight": Decimal(1)},
             ),
             **self._get_option_data(
                 39,
-                7,
+                poll_id=7,
                 text="Global abstain",
                 extra_data={"abstain": 1, "weight": Decimal(1)},
             ),
-            **self._get_option_data(40, 7),
-            **self._get_vote_data(61, 36, "Y", 2, 1),
-            **self._get_vote_data(62, 37, "N", 2, 1),
-            **self._get_vote_data(63, 38, "N", 2, 1),
-            **self._get_vote_data(64, 36, "Y", 1, 1),
-            **self._get_vote_data(65, 37, "N", 1, 1),
-            **self._get_vote_data(66, 38, "N", 1, 1),
-            **self._get_vote_data(67, 36, "N", 3, 3),
-            **self._get_vote_data(68, 37, "N", 3, 3),
-            **self._get_vote_data(69, 36, "N"),
-            **self._get_vote_data(70, 39, "A"),
+            **self._get_option_data(40, poll_id=7),
+            **self._get_vote_data(
+                61, option_id=36, value="Y", user_id=2, delegated_user_id=1
+            ),
+            **self._get_vote_data(
+                62, option_id=37, value="N", user_id=2, delegated_user_id=1
+            ),
+            **self._get_vote_data(
+                63, option_id=38, value="N", user_id=2, delegated_user_id=1
+            ),
+            **self._get_vote_data(
+                64, option_id=36, value="Y", user_id=1, delegated_user_id=1
+            ),
+            **self._get_vote_data(
+                65, option_id=37, value="N", user_id=1, delegated_user_id=1
+            ),
+            **self._get_vote_data(
+                66, option_id=38, value="N", user_id=1, delegated_user_id=1
+            ),
+            **self._get_vote_data(
+                67, option_id=36, value="N", user_id=3, delegated_user_id=3
+            ),
+            **self._get_vote_data(
+                68, option_id=37, value="N", user_id=3, delegated_user_id=3
+            ),
+            **self._get_vote_data(69, option_id=36, value="N"),
+            **self._get_vote_data(70, option_id=39, value="A"),
         }
         self.create_entries(polls_data)
         self.make_migration_request(self.create_migration_manager())
@@ -1804,7 +1880,7 @@ class TestMigration104(BaseMigrationTestCase):
             3. state: created -> no poll/result
         """
 
-        self._create_meeting_with_users([1], [1])
+        self._create_meeting_with_users(user_ids=[1], add_to_group_ids=[1])
 
         test_data: dict[FullQualifiedId, PartialModel] = {}
         extra_data_dicts: tuple[dict[str, Any], ...] = (
@@ -1831,9 +1907,9 @@ class TestMigration104(BaseMigrationTestCase):
                         },
                     ),
                     **self._get_option_data(
-                        motion_option_id,
-                        motion_poll_id,
-                        f"motion/{motion_id}",
+                        base=motion_option_id,
+                        poll_id=motion_poll_id,
+                        content_object_id=f"motion/{motion_id}",
                         extra_data=({"yes": 1, "no": 1} if has_votes else {}),
                     ),
                 }
@@ -1842,9 +1918,17 @@ class TestMigration104(BaseMigrationTestCase):
                 test_data.update(
                     {
                         **self._get_vote_data(
-                            base * 5 + 1, motion_option_id, "Y", 1, 1
+                            base=base * 5 + 1,
+                            option_id=motion_option_id,
+                            value="Y",
+                            user_id=1,
+                            delegated_user_id=1,
                         ),
-                        **self._get_vote_data(base * 5 + 2, motion_option_id, "N"),
+                        **self._get_vote_data(
+                            base=base * 5 + 2,
+                            option_id=motion_option_id,
+                            value="N",
+                        ),
                     }
                 )
             # Multiple options poll
@@ -1867,14 +1951,14 @@ class TestMigration104(BaseMigrationTestCase):
                         },
                     ),
                     **self._get_option_data(
-                        topic_option_id_1,
-                        topic_poll_id,
+                        base=topic_option_id_1,
+                        poll_id=topic_poll_id,
                         text="Option 1",
                         extra_data=({"yes": 1} if has_votes else {}),
                     ),
                     **self._get_option_data(
-                        topic_option_id_2,
-                        topic_poll_id,
+                        base=topic_option_id_2,
+                        poll_id=topic_poll_id,
                         text="Option 2",
                         extra_data=({"yes": 2} if has_votes else {}),
                     ),
@@ -1884,15 +1968,23 @@ class TestMigration104(BaseMigrationTestCase):
                 test_data.update(
                     {
                         **self._get_vote_data(
-                            base * 5 + 3, topic_option_id_1, "Y", 1, 1
+                            base=base * 5 + 3,
+                            option_id=topic_option_id_1,
+                            value="Y",
+                            user_id=1,
+                            delegated_user_id=1,
                         ),
                         **self._get_vote_data(
-                            base * 5 + 4, topic_option_id_2, "Y", 1, 1
+                            base=base * 5 + 4,
+                            option_id=topic_option_id_2,
+                            value="Y",
+                            user_id=1,
+                            delegated_user_id=1,
                         ),
                         **self._get_vote_data(
-                            base * 5 + 5,
-                            topic_option_id_2,
-                            "Y",
+                            base=base * 5 + 5,
+                            option_id=topic_option_id_2,
+                            value="Y",
                         ),
                     }
                 )
@@ -2115,7 +2207,7 @@ class TestMigration104(BaseMigrationTestCase):
         )
 
     def base_test_check_db_prerequisites(self, is_analog_poll: bool) -> None:
-        self._create_meeting_with_users([1, 2, 3], [1])
+        self._create_meeting_with_users(user_ids=[1, 2, 3], add_to_group_ids=[1])
         self._create_users([21, 22, 23])
 
         type_: Literal["analog", "named", "pseudoanonymous", "cryptographic"] = (
@@ -2145,8 +2237,8 @@ class TestMigration104(BaseMigrationTestCase):
                 onehundred_percent_base="Y",
                 extra_data={"global_option_id": 103, "global_abstain": True},
             ),
-            **self._get_option_data(102, 3, "motion/1"),
-            **self._get_option_data(103, 3),
+            **self._get_option_data(102, poll_id=3, content_object_id="motion/1"),
+            **self._get_option_data(103, poll_id=3),
             # Assignment with poll_candidate_list (+ global option is not included to the single option check)
             **get_assignment_data(),
             **self._get_poll_data(
@@ -2157,8 +2249,10 @@ class TestMigration104(BaseMigrationTestCase):
                 extra_data={"global_option_id": 104, "global_abstain": True},
             ),
             "poll_candidate_list/1": {"meeting_id": 1},
-            **self._get_option_data(1, 4, "poll_candidate_list/1"),
-            **self._get_option_data(104, 4),
+            **self._get_option_data(
+                1, poll_id=4, content_object_id="poll_candidate_list/1"
+            ),
+            **self._get_option_data(104, poll_id=4),
             # Topic
             **get_topic_data(),
             **self._get_poll_data(
@@ -2177,7 +2271,7 @@ class TestMigration104(BaseMigrationTestCase):
                 onehundred_percent_base="YN",
                 extra_data={"max_votes_per_option": 2},
             ),
-            **self._get_option_data(2, 6, "user/1"),
+            **self._get_option_data(2, poll_id=6, content_object_id="user/1"),
             # Assignment with selection
             **self._get_poll_data(
                 poll_id=7,
@@ -2186,7 +2280,7 @@ class TestMigration104(BaseMigrationTestCase):
                 pollmethod="Y",
                 onehundred_percent_base="YNA",
             ),
-            **self._get_option_data(3, 7, "user/1"),
+            **self._get_option_data(3, poll_id=7, content_object_id="user/1"),
             # Assignment - other
             **self._get_poll_data(
                 poll_id=8,
@@ -2195,11 +2289,11 @@ class TestMigration104(BaseMigrationTestCase):
                 pollmethod="YN",
                 onehundred_percent_base="Y",
             ),
-            **self._get_option_data(4, 8, "user/1"),
+            **self._get_option_data(4, poll_id=8, content_object_id="user/1"),
             # ----- options
             # Option not linked to poll
             **self._get_option_data(
-                9, 11, text="Wild option", extra_data={"poll_id": None}
+                9, poll_id=11, text="Wild option", extra_data={"poll_id": None}
             ),
             # Invalid option/content_object_id
             # # Motion
@@ -2208,18 +2302,20 @@ class TestMigration104(BaseMigrationTestCase):
                 content_object_id="motion/1",
                 type_=type_,
             ),
-            **self._get_option_data(5, 9, "user/1"),
+            **self._get_option_data(5, poll_id=9, content_object_id="user/1"),
             "poll_candidate_list/5": {"meeting_id": 1},
-            **self._get_option_data(151, 9, "poll_candidate_list/5"),
-            **self._get_option_data(152, 9),
+            **self._get_option_data(
+                151, poll_id=9, content_object_id="poll_candidate_list/5"
+            ),
+            **self._get_option_data(152, poll_id=9),
             # # Assignment
             **self._get_poll_data(
                 poll_id=10,
                 content_object_id="assignment/1",
                 type_=type_,
             ),
-            **self._get_option_data(6, 10, "motion/1"),
-            **self._get_option_data(7, 10),
+            **self._get_option_data(6, poll_id=10, content_object_id="motion/1"),
+            **self._get_option_data(7, poll_id=10),
             # Invalid option/text
             # # Topic
             **self._get_poll_data(
@@ -2227,8 +2323,8 @@ class TestMigration104(BaseMigrationTestCase):
                 content_object_id="topic/1",
                 type_=type_,
             ),
-            **self._get_option_data(8, 11, "motion/1"),
-            **self._get_option_data(108, 11),
+            **self._get_option_data(8, poll_id=11, content_object_id="motion/1"),
+            **self._get_option_data(108, poll_id=11),
             # ----- global_option
             # Missing global option on global_yes/global_no = True
             **self._get_poll_data(
@@ -2244,7 +2340,7 @@ class TestMigration104(BaseMigrationTestCase):
                 type_=type_,
                 extra_data={"global_option_id": 20},
             ),
-            **self._get_option_data(20, 2, "motion/1"),
+            **self._get_option_data(20, poll_id=2, content_object_id="motion/1"),
             # (split-)vote for regular and global option
             **self._get_poll_data(
                 poll_id=14,
@@ -2257,13 +2353,13 @@ class TestMigration104(BaseMigrationTestCase):
                     "max_votes_per_option": 2,
                 },
             ),
-            **self._get_option_data(30, 14, "user/1"),
-            **self._get_option_data(31, 14, "user/2"),
-            **self._get_option_data(32, 14, text="Nota-Option"),
-            **self._get_vote_data(50, 30, "Y", 1),
-            **self._get_vote_data(51, 31, "Y", 1),
-            **self._get_vote_data(52, 30, "Y", 2),
-            **self._get_vote_data(53, 32, "Y", 2),
+            **self._get_option_data(30, poll_id=14, content_object_id="user/1"),
+            **self._get_option_data(31, poll_id=14, content_object_id="user/2"),
+            **self._get_option_data(32, poll_id=14, text="Nota-Option"),
+            **self._get_vote_data(50, option_id=30, value="Y", user_id=1),
+            **self._get_vote_data(51, option_id=31, value="Y", user_id=1),
+            **self._get_vote_data(52, option_id=30, value="Y", user_id=2),
+            **self._get_vote_data(53, option_id=32, value="Y", user_id=2),
             # ----- single option polls: multiple options + multiple votes per user
             # # Motion
             **get_motion_data(7),
@@ -2272,11 +2368,17 @@ class TestMigration104(BaseMigrationTestCase):
                 content_object_id="motion/7",
                 type_=type_,
             ),
-            **self._get_option_data(35, 15, "motion/7"),
-            **self._get_option_data(36, 15, "motion/1"),
-            **self._get_vote_data(58, 35, "Y", 2, 1),
-            **self._get_vote_data(59, 35, "Y", 1, 1),
-            **self._get_vote_data(60, 35, "N", 1, 1),
+            **self._get_option_data(35, poll_id=15, content_object_id="motion/7"),
+            **self._get_option_data(36, poll_id=15, content_object_id="motion/1"),
+            **self._get_vote_data(
+                58, option_id=35, value="Y", user_id=2, delegated_user_id=1
+            ),
+            **self._get_vote_data(
+                59, option_id=35, value="Y", user_id=1, delegated_user_id=1
+            ),
+            **self._get_vote_data(
+                60, option_id=35, value="N", user_id=1, delegated_user_id=1
+            ),
             # # Assignment
             **self._get_poll_data(
                 poll_id=16,
@@ -2284,42 +2386,144 @@ class TestMigration104(BaseMigrationTestCase):
                 type_=type_,
             ),
             "poll_candidate_list/2": {"meeting_id": 1},
-            **self._get_option_data(38, 16, "poll_candidate_list/2"),
-            **self._get_option_data(39, 16, "user/1"),
-            **self._get_vote_data(61, 38, "Y", 1, 1),
-            **self._get_vote_data(62, 38, "N", 1, 1),
-            **self._get_vote_data(63, 38, "N", 2, 1),
+            **self._get_option_data(
+                38, poll_id=16, content_object_id="poll_candidate_list/2"
+            ),
+            **self._get_option_data(39, poll_id=16, content_object_id="user/1"),
+            **self._get_vote_data(
+                61, option_id=38, value="Y", user_id=1, delegated_user_id=1
+            ),
+            **self._get_vote_data(
+                62, option_id=38, value="N", user_id=1, delegated_user_id=1
+            ),
+            **self._get_vote_data(
+                63, option_id=38, value="N", user_id=2, delegated_user_id=1
+            ),
             # ----- vote/value
-            **self._get_vote_data(64, 38, "no"),  # type: ignore
+            **self._get_vote_data(64, option_id=38, value="no"),  # type: ignore
             # ----- split_vote_same_weight
             **self._get_poll_data(
                 poll_id=18,
                 content_object_id="topic/1",
                 type_=type_,
             ),
-            **self._get_option_data(40, 18, text="Option 10"),
-            **self._get_option_data(41, 18, text="Option 20"),
-            **self._get_vote_data(68, 40, "Y", 1, 1, 1),
-            **self._get_vote_data(69, 41, "N", 1, 2, 1),
-            **self._get_vote_data(70, 40, "Y", 2),
-            **self._get_vote_data(71, 41, "N", 2),
-            **self._get_vote_data(72, 40, "Y", 3, 3, 2),
-            **self._get_vote_data(73, 41, "N", 3, 3, 2),
-            **self._get_vote_data(74, 41, "A", 3, 3, 3),
+            **self._get_option_data(40, poll_id=18, text="Option 10"),
+            **self._get_option_data(41, poll_id=18, text="Option 20"),
+            **self._get_vote_data(
+                68,
+                option_id=40,
+                value="Y",
+                user_id=1,
+                delegated_user_id=1,
+                weight=1,
+            ),
+            **self._get_vote_data(
+                69,
+                option_id=41,
+                value="N",
+                user_id=1,
+                delegated_user_id=2,
+                weight=1,
+            ),
+            **self._get_vote_data(
+                70,
+                option_id=40,
+                value="Y",
+                user_id=2,
+            ),
+            **self._get_vote_data(
+                71,
+                option_id=41,
+                value="N",
+                user_id=2,
+            ),
+            **self._get_vote_data(
+                72,
+                option_id=40,
+                value="Y",
+                user_id=3,
+                delegated_user_id=3,
+                weight=2,
+            ),
+            **self._get_vote_data(
+                73,
+                option_id=41,
+                value="N",
+                user_id=3,
+                delegated_user_id=3,
+                weight=2,
+            ),
+            **self._get_vote_data(
+                74,
+                option_id=41,
+                value="A",
+                user_id=3,
+                delegated_user_id=3,
+                weight=3,
+            ),
             # ----- split_vote_same_users
             **self._get_poll_data(
                 poll_id=19,
                 content_object_id="topic/1",
                 type_=type_,
             ),
-            **self._get_option_data(42, 19, text="Option 10"),
-            **self._get_vote_data(78, 42, "Y", 1, 1, user_token="pseudo-token-10-1"),
-            **self._get_vote_data(79, 42, "N", 1, 2, user_token="pseudo-token-10-1"),
-            **self._get_vote_data(80, 42, "Y", 2, 1, user_token="pseudo-token-10-2"),
-            **self._get_vote_data(81, 42, "N", 3, 1, user_token="pseudo-token-10-2"),
-            **self._get_vote_data(82, 42, "Y", 2, 1, user_token="pseudo-token-10-3"),
-            **self._get_vote_data(83, 42, "N", 3, 1, user_token="pseudo-token-10-3"),
-            **self._get_vote_data(84, 42, "A", 3, 2, user_token="pseudo-token-10-3"),
+            **self._get_option_data(42, poll_id=19, text="Option 10"),
+            **self._get_vote_data(
+                78,
+                option_id=42,
+                value="Y",
+                user_id=1,
+                delegated_user_id=1,
+                user_token="pseudo-token-10-1",
+            ),
+            **self._get_vote_data(
+                79,
+                option_id=42,
+                value="N",
+                user_id=1,
+                delegated_user_id=2,
+                user_token="pseudo-token-10-1",
+            ),
+            **self._get_vote_data(
+                80,
+                option_id=42,
+                value="Y",
+                user_id=2,
+                delegated_user_id=1,
+                user_token="pseudo-token-10-2",
+            ),
+            **self._get_vote_data(
+                81,
+                option_id=42,
+                value="N",
+                user_id=3,
+                delegated_user_id=1,
+                user_token="pseudo-token-10-2",
+            ),
+            **self._get_vote_data(
+                82,
+                option_id=42,
+                value="Y",
+                user_id=2,
+                delegated_user_id=1,
+                user_token="pseudo-token-10-3",
+            ),
+            **self._get_vote_data(
+                83,
+                option_id=42,
+                value="N",
+                user_id=3,
+                delegated_user_id=1,
+                user_token="pseudo-token-10-3",
+            ),
+            **self._get_vote_data(
+                84,
+                option_id=42,
+                value="A",
+                user_id=3,
+                delegated_user_id=2,
+                user_token="pseudo-token-10-3",
+            ),
         }
         self.create_entries(polls_data)
 
