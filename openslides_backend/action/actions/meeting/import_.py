@@ -1,6 +1,6 @@
 import re
 from collections import defaultdict
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from datetime import datetime
 from typing import Any
 
@@ -95,6 +95,7 @@ class MeetingImport(
         self.user_id = user_id
         self.index = 0
         self.is_sub_call = is_sub_call
+        self.mediafile_ids: list[int] = []
 
         # prefetch as much data as possible
         self.prefetch(action_data)
@@ -650,6 +651,7 @@ class MeetingImport(
         for blob, id_, mimetype in self.mediadata:
             replaced_id = self.replace_map["mediafile"][id_]
             self.media.upload_mediafile(blob, replaced_id, mimetype)
+            self.mediafile_ids.append(replaced_id)
 
     def create_events(
         self, instance: dict[str, Any], pure_create_events: bool = False
@@ -869,3 +871,10 @@ class MeetingImport(
                         model_collection, model_id
                     )
                     del meeting_json[coll][id_][relation_field.to[coll]]
+
+    def get_on_failure(self, action_data: ActionData) -> Callable[[], None] | None:
+        def on_failure() -> None:
+            for mediafile_id in self.mediafile_ids:
+                self.media.delete_mediafile(mediafile_id)
+
+        return on_failure
