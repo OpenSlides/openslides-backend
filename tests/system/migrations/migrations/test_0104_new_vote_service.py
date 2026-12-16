@@ -10,9 +10,11 @@ from openslides_backend.action.util.crypto import get_random_string
 from openslides_backend.migrations.migration_helper import MigrationState
 from openslides_backend.services.postgresql.db_connection_handling import os_conn_pool
 from openslides_backend.shared.filters import FilterOperator
-from openslides_backend.shared.patterns import FullQualifiedId
 from openslides_backend.shared.typing import ModelMap, PartialModel
-from tests.system.migrations.base_migration_test import BaseMigrationTestCase
+from tests.system.migrations.base_migration_test import (
+    BaseMigrationTestCase,
+    TableFullQualifiedId,
+)
 
 PolPollmethod = Literal["Y", "YN", "YNA", "N"]
 PollOnehundredPercentBase = Literal[
@@ -31,14 +33,14 @@ PollState = Literal["created", "started", "finished", "published"]
 
 
 def get_meeting_data(
-    base: int = 1, extra_data: dict[FullQualifiedId, PartialModel] | None = None
-) -> dict[FullQualifiedId, PartialModel]:
-    result: dict[FullQualifiedId, PartialModel] = {}
+    base: int = 1, extra_data: dict[TableFullQualifiedId, PartialModel] | None = None
+) -> dict[TableFullQualifiedId, PartialModel]:
+    result: dict[TableFullQualifiedId, PartialModel] = {}
     extra_data = extra_data or {}
     result.update(
         {
-            **({"committee/60": {"name": "Committee 60"}} if base == 1 else {}),
-            f"meeting/{base}": {
+            **({"committee_t/60": {"name": "Committee 60"}} if base == 1 else {}),
+            f"meeting_t/{base}": {
                 "default_group_id": base,
                 "admin_group_id": base + 1,
                 "motions_default_workflow_id": base,
@@ -48,7 +50,7 @@ def get_meeting_data(
                 "is_active_in_organization_id": 1,
                 "language": "en",
             },
-            f"projector/{base}": {
+            f"projector_t/{base}": {
                 "meeting_id": base,
                 "name": f"Projector {base}",
                 **{
@@ -71,15 +73,15 @@ def get_meeting_data(
                     )
                 },
             },
-            f"group/{base}": {"meeting_id": base, "name": f"group{base}"},
-            f"group/{base+1}": {"meeting_id": base, "name": f"group{base+1}"},
-            f"group/{base+2}": {"meeting_id": base, "name": f"group{base+2}"},
-            f"motion_workflow/{base}": {
+            f"group_t/{base}": {"meeting_id": base, "name": f"group{base}"},
+            f"group_t/{base+1}": {"meeting_id": base, "name": f"group{base+1}"},
+            f"group_t/{base+2}": {"meeting_id": base, "name": f"group{base+2}"},
+            f"motion_workflow_t/{base}": {
                 "name": "flo",
                 "meeting_id": base,
                 "first_state_id": base,
             },
-            f"motion_state/{base}": {
+            f"motion_state_t/{base}": {
                 "name": "stasis",
                 "weight": 36,
                 "meeting_id": base,
@@ -99,15 +101,15 @@ def get_motion_data(
     base: int = 1,
     meeting_id: int = 1,
     motion_data: PartialModel = {},
-) -> dict[FullQualifiedId, PartialModel]:
+) -> dict[TableFullQualifiedId, PartialModel]:
     return {
-        f"motion/{base}": {
+        f"motion_t/{base}": {
             "title": f"Motion {base}",
             "meeting_id": meeting_id,
             "state_id": meeting_id,
             **motion_data,
         },
-        f"list_of_speakers/{base + 100}": {
+        f"list_of_speakers_t/{base + 100}": {
             "content_object_id": f"motion/{base}",
             "meeting_id": meeting_id,
         },
@@ -118,14 +120,14 @@ def get_assignment_data(
     base: int = 1,
     meeting_id: int = 1,
     assignment_data: PartialModel = {},
-) -> dict[FullQualifiedId, PartialModel]:
+) -> dict[TableFullQualifiedId, PartialModel]:
     return {
-        f"assignment/{base}": {
+        f"assignment_t/{base}": {
             "title": f"Assignment {base}",
             "meeting_id": meeting_id,
             **assignment_data,
         },
-        f"list_of_speakers/{base + 200}": {
+        f"list_of_speakers_t/{base + 200}": {
             "content_object_id": f"assignment/{base}",
             "meeting_id": meeting_id,
         },
@@ -136,37 +138,39 @@ def get_topic_data(
     base: int = 1,
     meeting_id: int = 1,
     topic_data: PartialModel = {},
-) -> dict[FullQualifiedId, PartialModel]:
+) -> dict[TableFullQualifiedId, PartialModel]:
     return {
-        f"topic/{base}": {
+        f"topic_t/{base}": {
             "title": f"Topic {base}",
             "meeting_id": meeting_id,
             **topic_data,
         },
-        f"agenda_item/{base}": {
+        f"agenda_item_t/{base}": {
             "meeting_id": meeting_id,
             "content_object_id": f"topic/{base}",
         },
-        f"list_of_speakers/{base + 300}": {
+        f"list_of_speakers_t/{base + 300}": {
             "content_object_id": f"topic/{base}",
             "meeting_id": meeting_id,
         },
     }
 
 
-def get_users_data(user_ids: list[int]) -> dict[FullQualifiedId, PartialModel]:
-    return {f"user/{user_id}": {"username": f"user-{user_id}"} for user_id in user_ids}
+def get_users_data(user_ids: list[int]) -> dict[TableFullQualifiedId, PartialModel]:
+    return {
+        f"user_t/{user_id}": {"username": f"user-{user_id}"} for user_id in user_ids
+    }
 
 
 def get_users_data_for_meeting(
     user_ids: list[int],
     group_ids: list[int],
     meeting_id: int = 1,
-) -> tuple[dict[FullQualifiedId, PartialModel], dict[str, list[PartialModel]]]:
+) -> tuple[dict[TableFullQualifiedId, PartialModel], dict[str, list[PartialModel]]]:
     data = {
         **get_users_data(user_ids),
         **{
-            f"meeting_user/{meeting_id * 100 + user_id}": {
+            f"meeting_user_t/{meeting_id * 100 + user_id}": {
                 "user_id": user_id,
                 "meeting_id": meeting_id,
             }
@@ -202,18 +206,18 @@ class TestMigration104(BaseMigrationTestCase):
         self,
         user_ids: list[int],
         add_to_group_ids: list[int],
-        extra_data: dict[FullQualifiedId, PartialModel] = {},
+        extra_data: dict[TableFullQualifiedId, PartialModel] = {},
         meeting_id: int = 1,
     ) -> None:
         mu_data, mu_intermediate_table_data = get_users_data_for_meeting(
             [1, 2, 3, 4], [1]
         )
         result = {**get_meeting_data(), **mu_data}
-        for fqid, data in extra_data.items():
-            if fqid in result:
-                result[fqid].update(data)
+        for table_fqid, data in extra_data.items():
+            if table_fqid in result:
+                result[table_fqid].update(data)
             else:
-                result[fqid] = data
+                result[table_fqid] = data
         self.create_entries(result, mu_intermediate_table_data)
 
     @staticmethod
@@ -226,9 +230,9 @@ class TestMigration104(BaseMigrationTestCase):
         state: PollState = "published",
         is_pseudoanonymized: bool = False,
         extra_data: PartialModel = {},
-    ) -> dict[FullQualifiedId, PartialModel]:
+    ) -> dict[TableFullQualifiedId, PartialModel]:
         return {
-            f"poll/{poll_id}": {
+            f"poll_t/{poll_id}": {
                 "title": f"Poll {poll_id}",
                 "meeting_id": 1,
                 "backend": "fast",
@@ -250,9 +254,9 @@ class TestMigration104(BaseMigrationTestCase):
         content_object_id: str | None = None,
         text: str | None = None,
         extra_data: PartialModel = {},
-    ) -> dict[FullQualifiedId, PartialModel]:
+    ) -> dict[TableFullQualifiedId, PartialModel]:
         return {
-            f"option/{base}": {
+            f"option_t/{base}": {
                 "poll_id": poll_id,
                 "meeting_id": 1,
                 "content_object_id": content_object_id,
@@ -270,11 +274,11 @@ class TestMigration104(BaseMigrationTestCase):
         delegated_user_id: int | None = None,
         weight: int = 1,
         user_token: str | None = None,
-    ) -> dict[FullQualifiedId, PartialModel]:
+    ) -> dict[TableFullQualifiedId, PartialModel]:
         if not delegated_user_id:
             delegated_user_id = user_id
         result: dict[str, Any] = {
-            f"vote/{base}": {
+            f"vote_t/{base}": {
                 "meeting_id": 1,
                 "option_id": option_id,
                 "value": Jsonb(value) if isinstance(value, dict) else value,
@@ -292,7 +296,7 @@ class TestMigration104(BaseMigrationTestCase):
             ("delegated_user_id", delegated_user_id),
         ):
             if field_value:
-                result[f"vote/{base}"][field_name] = field_value
+                result[f"vote_t/{base}"][field_name] = field_value
         return result
 
     def test_migration_correct(self) -> None:
@@ -309,7 +313,7 @@ class TestMigration104(BaseMigrationTestCase):
             user_ids=[1, 2, 3, 4],
             add_to_group_ids=[1],
             extra_data={
-                "meeting/1": {
+                "meeting_t/1": {
                     "assignment_poll_default_method": "yna",
                     "assignment_poll_default_onehundred_percent_base": "YNA",
                     "assignment_poll_default_type": "named",
@@ -326,22 +330,22 @@ class TestMigration104(BaseMigrationTestCase):
                     "poll_default_type": "analog",
                     "poll_sort_poll_result_by_votes": False,
                 },
-                "group/1": {
+                "group_t/1": {
                     "permissions": ["poll.can_manage"],
                     "used_as_assignment_poll_default_id": 1,
                 },
-                "group/2": {
+                "group_t/2": {
                     "permissions": ["poll.can_manage", "motion.can_manage_polls"]
                 },
-                "group/3": {
+                "group_t/3": {
                     "permissions": ["motion.can_see", "mediafile.can_see"],
                     "used_as_assignment_poll_default_id": 1,
                     "used_as_motion_poll_default_id": 1,
                     "used_as_topic_poll_default_id": 1,
                 },
-                "group/4": {"meeting_id": 1, "name": "group4", "permissions": []},
-                "meeting_user/102": {"vote_delegated_to_id": 101},
-                "meeting_user/104": {"vote_delegated_to_id": 101},
+                "group_t/4": {"meeting_id": 1, "name": "group4", "permissions": []},
+                "meeting_user_t/102": {"vote_delegated_to_id": 101},
+                "meeting_user_t/104": {"vote_delegated_to_id": 101},
             },
         )
 
@@ -422,21 +426,21 @@ class TestMigration104(BaseMigrationTestCase):
                 },
             ),
             "poll_candidate_list/1": {"meeting_id": 1},
-            "poll_candidate/1": {
+            "poll_candidate_t/1": {
                 "id": 1,
                 "weight": 1,
                 "user_id": 21,
                 "meeting_id": 1,
                 "poll_candidate_list_id": 1,
             },
-            "poll_candidate/2": {
+            "poll_candidate_t/2": {
                 "id": 2,
                 "weight": 2,
                 "user_id": 22,
                 "meeting_id": 1,
                 "poll_candidate_list_id": 1,
             },
-            "poll_candidate/3": {
+            "poll_candidate_t/3": {
                 "id": 3,
                 "weight": 2,
                 "user_id": 23,
@@ -799,7 +803,7 @@ class TestMigration104(BaseMigrationTestCase):
                     ("poll_entitled_user", 25, 25),
                     ("poll_option", 17, 43),
                 ):
-                    self.assert_entries_count(cur, collection, count)
+                    self.assert_entries_count(cur, f"{collection}_t", count)
                     self.assert_content_not_none(
                         cur,
                         f"SELECT last_value FROM {collection}_t_id_seq;",
@@ -1882,7 +1886,7 @@ class TestMigration104(BaseMigrationTestCase):
 
         self._create_meeting_with_users(user_ids=[1], add_to_group_ids=[1])
 
-        test_data: dict[FullQualifiedId, PartialModel] = {}
+        test_data: dict[TableFullQualifiedId, PartialModel] = {}
         extra_data_dicts: tuple[dict[str, Any], ...] = (
             {"is_pseudoanonymized": True},
             {"type": "analog"},
@@ -2115,7 +2119,7 @@ class TestMigration104(BaseMigrationTestCase):
                         }
                     )
             meetings_data.update(
-                get_meeting_data(i + 1, {f"meeting/{i + 1}": extra_data})
+                get_meeting_data(i + 1, {f"meeting_t/{i + 1}": extra_data})
             )
         self.create_entries(meetings_data)
         self.make_migration_request(self.create_migration_manager())

@@ -9,7 +9,6 @@ from zoneinfo import ZoneInfo
 from psycopg import Cursor
 from psycopg.rows import DictRow
 
-from meta.dev.src.helper_get_names import HelperGetNames  # type: ignore # noqa
 from openslides_backend.migrations.base import BaseMigration
 from openslides_backend.migrations.migration_helper import OLD_TABLES, MigrationHelper
 from openslides_backend.models.fields import (
@@ -301,7 +300,7 @@ class Migration(BaseMigration):
             for data_row in data_chunk:
                 collection = data_row["fqid"].split("/")[0]
                 found_collections.add(collection)
-                table_name = HelperGetNames.get_table_name(collection)
+                table_name = self.get_table_name(collection)
                 data = data_row["data"]
 
                 match collection:

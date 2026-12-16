@@ -3,7 +3,6 @@ from typing import Any, cast
 from psycopg import Cursor, sql
 from psycopg.rows import DictRow
 
-from meta.dev.src.helper_get_names import HelperGetNames
 from openslides_backend.migrations.patterns import (
     Column,
     ColumnRef,
@@ -13,6 +12,7 @@ from openslides_backend.migrations.patterns import (
     Table,
     ValuesSource,
     View,
+    get_table_name,
 )
 from openslides_backend.shared.exceptions import BadCodingException
 from openslides_backend.shared.filters import BaseSqlQueryHelper, SqlArguments
@@ -25,7 +25,7 @@ class MigrationSqlHelper(BaseSqlQueryHelper):
     def get_array_type(
         collection: Collection, field: Field, curs: Cursor[DictRow]
     ) -> sql.Composable:
-        table_name = HelperGetNames.get_table_name(collection)
+        table_name = get_table_name(collection)
         result = (
             curs.execute(
                 sql.SQL("""

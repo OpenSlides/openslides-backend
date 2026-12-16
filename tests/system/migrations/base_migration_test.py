@@ -6,7 +6,7 @@ from datetime import datetime
 from decimal import Decimal
 from json import dumps as json_dumps
 from threading import Lock
-from typing import Any, cast
+from typing import Any, NewType, Union, cast
 from unittest import TestCase
 from unittest.mock import DEFAULT as mockdefault
 from unittest.mock import MagicMock, Mock, patch
@@ -15,7 +15,6 @@ from zoneinfo import ZoneInfo
 from psycopg import Cursor, sql
 from psycopg.rows import DictRow
 
-from meta.dev.src.helper_get_names import HelperGetNames
 from openslides_backend.http.application import OpenSlidesBackendWSGIApplication
 from openslides_backend.http.views import ActionView
 from openslides_backend.migrations.migration_helper import (
@@ -40,7 +39,6 @@ from openslides_backend.shared.exceptions import BadCodingException
 from openslides_backend.shared.filters import BaseSqlQueryHelper, Filter, SqlArguments
 from openslides_backend.shared.patterns import (
     Collection,
-    FullQualifiedId,
     Id,
     collection_and_id_from_fqid,
     fqid_from_collection_and_id,
@@ -55,6 +53,9 @@ DEPR_SQL_PATH = os.path.realpath(
     os.path.join(os.getcwd(), "tests", "system", "migrations", "deprecated_schema.sql")
 )
 MIGRATIONS_URL = get_route_path(ActionView.migrations_route)
+
+_TableFullQualifiedId = NewType("_TableFullQualifiedId", str)
+TableFullQualifiedId = Union[str, _TableFullQualifiedId]  # meeting_t/5
 
 
 class BaseMigrationTestCase(TestCase):
@@ -320,15 +321,15 @@ class BaseMigrationTestCase(TestCase):
         assert not self.get_index_exists(curs, index_name)
 
     def assert_entries_count(
-        self, cur: Cursor[DictRow], collection: str, expected_count: int
+        self, cur: Cursor[DictRow], table_name: str, expected_count: int
     ) -> None:
-        query = f"SELECT COUNT(*) FROM {collection}_t;"
+        query = f"SELECT COUNT(*) FROM {table_name};"
         result = cur.execute(query).fetchone()
         if expected_count > 0:
             assert result, f"Database did not contain a result for this query.\n{query}"
         if result and (count := result["count"]) != expected_count:
             raise Exception(
-                f"Entries count mismatch for {collection}_t. Expected: {expected_count}, received: {count}."
+                f"Entries count mismatch for {table_name}. Expected: {expected_count}, received: {count}."
             )
 
     def assert_content_not_none(
@@ -354,7 +355,7 @@ class BaseMigrationTestCase(TestCase):
                 f"Database did not contain the expected result '{value} vs {result}' for this query.\n{query}"
             )
 
-    def assert_entries_not_exist(self, collection: Collection, filter_: Filter) -> None:
+    def assert_entries_not_exist(self, view_name: str, filter_: Filter) -> None:
         """
         Checks whether there are no entries of the given collection that match the filter.
         """
@@ -363,16 +364,16 @@ class BaseMigrationTestCase(TestCase):
                 arguments: SqlArguments = []
                 curs.execute(
                     sql.SQL("SELECT id FROM {view} WHERE {filter};").format(
-                        view=sql.Identifier(collection),
+                        view=sql.Identifier(view_name),
                         filter=BaseSqlQueryHelper.build_filter_str(
-                            filter_, arguments, collection
+                            filter_, arguments, view_name
                         ),
                     ),
                     [arguments],
                 )
                 if entries_exist := curs.fetchall():
                     raise Exception(
-                        f"No {collection} entries should match the filter: {filter_}.\n"
+                        f"No {view_name} entries should match the filter: {filter_}.\n"
                         f"Found entries with ids: {[entry['id'] for entry in entries_exist]}\n"
                     )
 
@@ -416,18 +417,22 @@ class BaseMigrationTestCase(TestCase):
 
         return data
 
+    @staticmethod
+    def table_and_id_from_table_fqid(table_fqid: str) -> tuple[str, int]:
+        s = table_fqid.split("/")
+        return s[0], int(s[1])
+
     def create_entries(
         self,
-        data: dict[FullQualifiedId, PartialModel],
+        data: dict[TableFullQualifiedId, PartialModel],
         intermediate_tables_data: dict[str, list[dict[str, Any]]] = {},
     ) -> None:
         assert data, "data can not be empty"
         with get_new_os_conn() as conn:
             with conn.cursor() as curs:
-                for fqid, model_data in data.items():
+                for table_fqid, model_data in data.items():
                     assert model_data, "data can not contain empty dictionaries"
-                    collection, id_ = collection_and_id_from_fqid(fqid)
-                    table_name = HelperGetNames.get_table_name(collection)
+                    table_name, id_ = self.table_and_id_from_table_fqid(table_fqid)
                     model_data = {**model_data, "id": id_}
                     curs.execute(
                         sql.SQL(
@@ -455,16 +460,15 @@ class BaseMigrationTestCase(TestCase):
 
     def update_entries(
         self,
-        tables_data: dict[FullQualifiedId, PartialModel],
+        tables_data: dict[TableFullQualifiedId, PartialModel],
         intermediate_tables_data: dict[str, list[dict[str, Any]]] = {},
     ) -> None:
         assert tables_data, "data can not be empty"
         with get_new_os_conn() as conn:
             with conn.cursor() as curs:
-                for fqid, data in tables_data.items():
+                for table_fqid, data in tables_data.items():
                     assert data, "data can not contain empty dictionaries"
-                    collection, id_ = collection_and_id_from_fqid(fqid)
-                    table_name = HelperGetNames.get_table_name(collection)
+                    table_name, id_ = self.table_and_id_from_table_fqid(table_fqid)
                     if len(data) == 1:
                         set_part = sql.SQL("{column} = {placeholder}").format(
                             column=sql.Identifier(list(data)[0]),
@@ -530,7 +534,7 @@ class BaseMigrationTestCase(TestCase):
         enum_list_columns: dict[Collection, list[str]] = {},
     ) -> None:
         assert expected_data, "data can not be empty"
-        failing_rows: dict[FullQualifiedId, list[tuple[str, Any, Any]]] = {}
+        failing_rows: dict[TableFullQualifiedId, list[tuple[str, Any, Any]]] = {}
         missing_rows: dict[Collection, list[Id]] = defaultdict(list)
 
         with get_new_os_conn() as conn:

@@ -19,6 +19,7 @@ from openslides_backend.migrations.patterns import (
     TableRef,
     UpdateFromTables,
     ValuesSource,
+    get_table_name,
 )
 from openslides_backend.migrations.sql_helper import MigrationSqlHelper
 from openslides_backend.shared.exceptions import BadCodingException
@@ -85,7 +86,7 @@ class BaseMigration:
         if getattr(self, "typed_migration_tables", None):
             self.log_debug_message("Creating migration tables.")
             for query in MigrationHelper.get_copy_tables_queries(
-                self.typed_migration_tables
+                self.typed_migration_tables, self.get_table_name
             ):
                 self.execute_query(query)
         return None
@@ -115,6 +116,15 @@ class BaseMigration:
         Input:
             cursor
         """
+
+    @staticmethod
+    def get_table_name(
+        table_name: str, is_migration: bool = False, is_view: bool = False
+    ) -> str:
+        """
+        This function allows to define custom table name building logic for the migration.
+        """
+        return get_table_name(table_name, is_migration, is_view)
 
     def execute_query(
         self,

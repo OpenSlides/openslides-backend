@@ -1,4 +1,5 @@
 import os
+from collections.abc import Callable
 from enum import StrEnum
 from importlib import import_module
 from io import StringIO
@@ -10,7 +11,6 @@ from psycopg import Cursor, sql
 from psycopg.rows import DictRow
 from psycopg.types.json import Jsonb
 
-from meta.dev.src.helper_get_names import HelperGetNames
 from openslides_backend.migrations.exceptions import MigrationException
 
 from ..shared.exceptions import ActionException
@@ -441,6 +441,7 @@ class MigrationHelper:
     @staticmethod
     def get_copy_tables_queries(
         migration_tables: dict[Collection, tuple[list[Field], dict[Field, str]]],
+        get_table_name_func: Callable,
     ) -> list[sql.Composed]:
         """
         Returns the queries to copy the given fields of each collection
@@ -464,7 +465,7 @@ class MigrationHelper:
                 ],
             ]
 
-            target_table = HelperGetNames.get_table_name(collection, migration=True)
+            target_table = get_table_name_func(collection, is_migration=True)
             queries.append(
                 sql.SQL(
                     "CREATE TEMP TABLE {target_table} ON COMMIT DROP AS SELECT {columns} FROM {view};"

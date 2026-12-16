@@ -1,12 +1,14 @@
 from openslides_backend.services.postgresql.db_connection_handling import (
     get_new_os_conn,
 )
-from openslides_backend.shared.patterns import FullQualifiedId
 from openslides_backend.shared.typing import PartialModel
-from tests.system.migrations.base_migration_test import BaseMigrationTestCase
+from tests.system.migrations.base_migration_test import (
+    BaseMigrationTestCase,
+    TableFullQualifiedId,
+)
 
 
-def get_meeting_data(base: int = 1) -> dict[FullQualifiedId, PartialModel]:
+def get_meeting_data(base: int = 1) -> dict[TableFullQualifiedId, PartialModel]:
     return {
         f"meeting/{base}": {
             "default_group_id": base,

@@ -1,10 +1,10 @@
 import os
+from collections.abc import Callable
 from typing import Any
 
 from psycopg import Cursor, sql
 from psycopg.rows import DictRow
 
-from meta.dev.src.helper_get_names import HelperGetNames
 from openslides_backend.migrations.migration_helper import (
     MIGRATIONS_PATH,
     MigrationHelper,
@@ -53,7 +53,7 @@ class MigrationHandler(BaseHandler):
             )
         )
 
-    def update_sequences(self) -> None:
+    def update_sequences(self, get_table_name_func: Callable) -> None:
         """
         Updates all primary keys.
         """
@@ -62,7 +62,7 @@ class MigrationHandler(BaseHandler):
                 MigrationHelper.get_unified_replace_tables_from_database(ver_cursor)
             )
         for collection in unified_repl_tables:
-            table_name = HelperGetNames.get_table_name(collection)
+            table_name = get_table_name_func(collection)
             table = sql.Identifier(table_name)
             # update primary keys.
             result = self.migration_cursor.execute(
@@ -119,6 +119,8 @@ class MigrationHandler(BaseHandler):
         Executes the data_preparation, data_definition, data_manipulation and cleanup
         methods of the migrations stored in self.pending_migrations.
         """
+        get_table_name_func: Callable
+        max_pending_index = max(self.pending_migrations)
         for index, package_name in self.pending_migrations.items():
             try:
                 self.logger.info("Executing migration: " + package_name)
@@ -144,6 +146,8 @@ class MigrationHandler(BaseHandler):
                     MigrationHelper.set_database_migration_info(
                         ver_curs, index, MigrationState.MIGRATION_FINISHED
                     )
+                if index == max_pending_index:
+                    get_table_name_func = mig_class.get_table_name
             except Exception as e:
                 MigrationHelper.migrate_thread_exception = e
                 with self.ver_conn.cursor() as ver_curs:
@@ -155,7 +159,7 @@ class MigrationHandler(BaseHandler):
         # Needs to happen before sequence update because the latter circumvents transaction logic.
         self.migration_cursor.connection.commit()
         # This could theoretically set the sequences to values we don't want because this circumvents transaction logic
-        self.update_sequences()
+        self.update_sequences(get_table_name_func)
         with self.ver_conn.cursor() as ver_curs:
             for migration_number in self.pending_migrations:
                 MigrationHelper.set_database_migration_info(

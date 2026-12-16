@@ -1,10 +1,11 @@
+import hashlib
 from collections import Counter
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, Literal, NewType, Union
 
 from psycopg import sql
 
-from meta.dev.src.helper_get_names import HelperGetNames
 from openslides_backend.shared.exceptions import BadCodingException
 from openslides_backend.shared.filters import Filter
 from openslides_backend.shared.patterns import Collection
@@ -18,6 +19,36 @@ View = Union[str, _View]
 Column = Union[str, _Column]
 Renames = tuple[dict[str, str], dict[str, dict[str, str]]]
 JoinType = Literal["inner", "left"]
+
+
+def get_table_name(
+    table_name: str, is_migration: bool = False, is_view: bool = False
+) -> str:
+    """
+    Takes either collection or table name.
+    Returns:
+        collection name if is_view is True
+        collection name + '_m' if is_migration is True
+        collection name + '_t' otherwise
+    For names longer than 63 characters returns first 56 characters
+    plus 7 characters of its md5 hash.
+    """
+    if is_view:
+        if table_name.endswith("_m") or table_name.endswith("_t"):
+            table_name = table_name[:-2]
+    elif is_migration:
+        if not table_name.endswith("_m"):
+            if table_name.endswith("_t"):
+                table_name = table_name[:-2]
+            table_name += "_m"
+    elif not table_name.endswith("_t"):
+        table_name += "_t"
+
+    if len(table_name) > 63:
+        table_name = (
+            f"{table_name[:56]}{hashlib.md5(table_name.encode()).hexdigest()[:7]}"
+        )
+    return table_name
 
 
 @dataclass
@@ -71,8 +102,16 @@ class TableRef:
         return (
             self.collection
             if self.is_view
-            else HelperGetNames.get_table_name(self.collection, self.is_migration)
+            else self.get_table_name_function(self.collection, self.is_migration)
         )
+
+    @property
+    def get_table_name_function(self) -> Callable:
+        """
+        Can be re-implemented in the module that imports this dataclass
+        if the logic changes.
+        """
+        return get_table_name
 
 
 @dataclass(frozen=True)
