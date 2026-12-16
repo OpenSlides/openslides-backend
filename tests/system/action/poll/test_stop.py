@@ -432,7 +432,7 @@ class PollStopActionTest(PollTestMixin, BasePollTestCase):
                 self.request("poll.stop", {"id": 1})
             mock_clear.assert_not_called()
 
-    def test_stop_no_success(self) -> None:
+    def test_stop_no_success1(self) -> None:
         self.base_no_success("1")
 
     def test_stop_no_success2(self) -> None:
@@ -467,7 +467,7 @@ def counting_get_new_os_conn() -> ConnectionContext:  # type: ignore [attr-defin
 
     def raise_exception(*args, **kwargs) -> None:  # type: ignore [no-untyped-def]
         """
-        Should only be called by handle request on the second entering of the
+        Should only be called by handle request on the first exit of the
         connection context but may be called by other functions too.
         """
         sleep(0.2)
@@ -483,9 +483,9 @@ def counting_get_new_os_conn() -> ConnectionContext:  # type: ignore [attr-defin
     nested_patch = False
     caller = inspect.stack()[1]
     if caller.function == "handle_request":
-        # count in function context
+        # count get_new_os_conn calls in function context
         handle_request_calls += 1
-        if handle_request_calls == 2 or handle_request_calls == 3:
+        if handle_request_calls in (1, 2):
             nested_patch = True
     module = import_module("openslides_backend.action.action_handler")
     if nested_patch:
