@@ -45,11 +45,11 @@ class ConnectionContext:
     def __exit__(self, exception, exception_value, traceback) -> None:  # type: ignore
         self.connection_context.__exit__(exception, exception_value, traceback)
 
-    def refresh(self) -> Self:
+    def refresh(self, exception: type[BaseException]) -> Self:
         """
         Return the current (possibly broken) connection to the pool and acquire a fresh one.
         """
-        self.__exit__(None, None, None)
+        self.__exit__(exception, None, None)
         return self.__enter__()
 
     def cursor(self, *args: Any) -> Cursor[dict[str, Any]]:

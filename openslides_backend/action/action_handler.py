@@ -30,6 +30,7 @@ from ..shared.exceptions import (
     InvalidData,
     ModelDoesNotExist,
     View400Exception,
+    ViewException,
 )
 from ..shared.handlers.base_handler import BaseHandler
 from ..shared.interfaces.env import Env
@@ -154,6 +155,15 @@ class ActionHandler(BaseHandler):
                             )
                         else:
 
+                            def handle_exception(exception: ViewException) -> None:
+                                self.logger.error(str(exception))
+                                self.on_success_transaction_based = (
+                                    tmp_on_success_transaction_based
+                                )
+                                self.on_success = tmp_on_success
+                                error = cast(ActionError, exception.get_json())
+                                results.append(error)
+
                             def transform_to_list(
                                 tuple: tuple[WriteRequest | None, ActionResults | None],
                             ) -> tuple[list[WriteRequest], ActionResults]:
@@ -166,38 +176,45 @@ class ActionHandler(BaseHandler):
                                 self.on_success_transaction_based
                             )
                             tmp_on_success = list(self.on_success)
-                            for element in payload:
-                                try:
-                                    result: list[Any] = []
-                                    for data_element in element["data"]:
-                                        result.extend(
-                                            self.execute_write_requests(
-                                                lambda e: transform_to_list(
-                                                    self.perform_action(e)
-                                                ),
-                                                {
-                                                    "action": element["action"],
-                                                    "data": [data_element],
-                                                },
-                                            )
+                            for payload_element in payload:
+                                result: list[Any] | None = None
+                                for data_element in payload_element["data"]:
+                                    try:
+                                        result_element = self.execute_write_requests(
+                                            lambda e: transform_to_list(
+                                                self.perform_action(e)
+                                            ),
+                                            {
+                                                "action": payload_element["action"],
+                                                "data": [data_element],
+                                            },
                                         )
                                         self.datastore.connection.commit()
+                                        if result is None:
+                                            result = []
+                                        # using extend to keep the result aligned
+                                        # with the result structure of atomic calls
+                                        result.extend(result_element)
+                                        tmp_on_success_transaction_based = list(
+                                            self.on_success_transaction_based
+                                        )
+                                        tmp_on_success = list(self.on_success)
+                                    except (
+                                        ActionException,
+                                        DatabaseException,
+                                    ) as exception:
+                                        handle_exception(exception)
+                                    except (DatabaseError, InterfaceError) as e:
+                                        handle_exception(
+                                            DatabaseException(
+                                                "Unexpected error in database."
+                                            )
+                                        )
+                                        self.logger.error(str(e))
+                                        conn.refresh(type(e))
+                                    self.datastore.reset()
+                                if result is not None:
                                     results.append(result)
-                                    tmp_on_success_transaction_based = list(
-                                        self.on_success_transaction_based
-                                    )
-                                    tmp_on_success = list(self.on_success)
-                                except ActionException as exception:
-                                    self.on_success_transaction_based = (
-                                        tmp_on_success_transaction_based
-                                    )
-                                    self.on_success = tmp_on_success
-                                    error = cast(ActionError, exception.get_json())
-                                    results.append(error)
-                                except (DatabaseError, InterfaceError) as e:
-                                    self.logger.error(str(e))
-                                    conn.refresh()
-                                self.datastore.reset()
 
                         # execute database cleanup methods
                         for on_success in self.on_success_transaction_based:
