@@ -560,35 +560,31 @@ class BaseMigration:
         Builds lookup part of the SQL query. Also updates arguments.
         Can filter array field only if it belongs to the regular table (ending with _t).
         """
-        filtered_tables = [target_collection, filter_other_table]
-        if all(filtered_tables):
-            raise BadCodingException(
-                "Only one out of 'target_collection' or 'filter_other_table' can be defined."
-            )
-        if not any(filtered_tables):
-            raise BadCodingException(
-                "Table that should be filtered has to be defined with 'target_collection' or 'filter_other_table'."
-            )
-
         if filter_other_table is None:
-            assert target_collection is not None
+            if target_collection is None:
+                raise BadCodingException(
+                    "Table that should be filtered has to be defined with 'target_collection' or 'filter_other_table'."
+                )
             return MigrationSqlHelper.build_filter_str(
                 filter_condition,
                 arguments,
                 target_collection,
                 filter_condition_table_alias or "",
             )
-        else:
-            return MigrationSqlHelper.get_lookup_part_from_other_table(
-                self.cursor,
-                filter_other_table,
-                MigrationSqlHelper.build_filter_str(
-                    filter_condition,
-                    arguments,
-                    filter_other_table.right_table.collection,
-                    filter_condition_table_alias or "",
-                ),
+        if target_collection:
+            raise BadCodingException(
+                "Only one out of 'target_collection' or 'filter_other_table' can be defined."
             )
+        return MigrationSqlHelper.get_lookup_part_from_other_table(
+            self.cursor,
+            filter_other_table,
+            MigrationSqlHelper.build_filter_str(
+                filter_condition,
+                arguments,
+                filter_other_table.right_table.collection,
+                filter_condition_table_alias or "",
+            ),
+        )
 
     def _get_join_conditions_for_values(
         self, values_source: ValuesSource, left_table: TableRef

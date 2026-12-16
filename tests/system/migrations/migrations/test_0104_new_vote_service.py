@@ -768,7 +768,7 @@ class TestMigration104(BaseMigrationTestCase):
                 62, option_id=37, value="N", user_id=2, delegated_user_id=1
             ),
             **self._get_vote_data(
-                63, option_id=38, value="N", user_id=2, delegated_user_id=1
+                63, option_id=38, value="Y", user_id=2, delegated_user_id=1
             ),
             **self._get_vote_data(
                 64, option_id=36, value="Y", user_id=1, delegated_user_id=1
@@ -1854,7 +1854,7 @@ class TestMigration104(BaseMigrationTestCase):
                             {
                                 "36": "yes",
                                 "37": "no",
-                                "38": "no",
+                                "38": "yes",
                             }
                         ),
                         "weight": Decimal(1),

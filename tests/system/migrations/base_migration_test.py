@@ -40,7 +40,6 @@ from openslides_backend.shared.filters import BaseSqlQueryHelper, Filter, SqlArg
 from openslides_backend.shared.patterns import (
     Collection,
     Id,
-    collection_and_id_from_fqid,
     fqid_from_collection_and_id,
 )
 from openslides_backend.shared.typing import ModelMap, PartialModel
