@@ -1,4 +1,5 @@
 from typing import Any
+from unittest.mock import call
 
 from openslides_backend.permissions.management_levels import OrganizationManagementLevel
 from openslides_backend.permissions.permissions import Permissions
@@ -37,6 +38,7 @@ class MediafileDeleteActionTest(BaseActionTestCase):
         self.assert_model_not_exists("mediafile/111")
         self.assert_model_not_exists("meeting_mediafile/111")
         self.assert_model_exists("meeting/34")
+        self.media.delete_mediafile.assert_called_once_with(111)
         assert response.json["results"] == [None]
 
     def test_delete_wrong_id(self) -> None:
@@ -56,6 +58,7 @@ class MediafileDeleteActionTest(BaseActionTestCase):
         model = self.get_model("mediafile/112")
         assert model.get("title") == "file_112"
         self.assert_model_exists("meeting_mediafile/111")
+        self.media.delete_mediafile.assert_not_called()
 
     def test_delete_directory(self) -> None:
         self.create_meeting(34)
@@ -81,6 +84,7 @@ class MediafileDeleteActionTest(BaseActionTestCase):
         self.assert_model_not_exists("mediafile/112")
         self.assert_model_not_exists("meeting_mediafile/1110")
         self.assert_model_not_exists("meeting_mediafile/1112")
+        self.media.delete_mediafile.assert_called_once_with(110)
 
     def test_delete_directory_list_of_children(self) -> None:
         self.create_meeting(34)
@@ -147,6 +151,10 @@ class MediafileDeleteActionTest(BaseActionTestCase):
         self.assert_model_not_exists("meeting_mediafile/1110")
         self.assert_model_not_exists("meeting_mediafile/1112")
         self.assert_model_not_exists("meeting_mediafile/1113")
+        self.assertEqual(self.media.delete_mediafile.call_count, 2)
+        self.media.delete_mediafile.assert_has_calls(
+            calls=[call(110), call(113)], any_order=True
+        )
 
     def test_delete_check_relations(self) -> None:
         self.create_meeting(111)
