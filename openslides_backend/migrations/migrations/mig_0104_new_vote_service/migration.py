@@ -116,22 +116,22 @@ class Migration(DiffMixin, BaseMigration):
     }
 
     def check_db_prerequisites(self) -> str:
-        errors = []
+        errors: list[str] = []
+
         # poll/state
-        if message := self._check_allowed_values(
-            "poll", "state", ["created", "finished", "published"]
-        ):
-            errors.append(message)
+        self._check_allowed_values(
+            errors,
+            "poll",
+            "state",
+            ["created", "finished", "published"],
+        )
 
         # poll/is_pseudoanonymized
-        self.execute_query(
-            "SELECT id FROM poll_t WHERE type IN ('pseudoanonymous', 'cryptographic') AND is_pseudoanonymized = 'f';"
+        self._check_with_query(
+            errors,
+            "SELECT id FROM poll_t WHERE type IN ('pseudoanonymous', 'cryptographic') AND is_pseudoanonymized = 'f';",
+            "Polls with types 'pseudoanonymous' and 'cryptographic' must have is_pseudoanonymized = 't'.\nAffected option ids",
         )
-        if entries := self.cursor.fetchall():
-            errors.append(
-                "Polls with types 'pseudoanonymous' and 'cryptographic' must have is_pseudoanonymized = 't'.\n"
-                f"Affected option ids: {[entry['id'] for entry in entries]}."
-            )
 
         # onehundred_percent_base by poll type
         for poll_filter, allowed_bases, option_filter_query in (
@@ -189,40 +189,38 @@ class Migration(DiffMixin, BaseMigration):
                 " AND option_t.content_object_id LIKE 'user/%%'",
             ),
         ):
-            if message := self._check_allowed_values(
+            self._check_allowed_values(
+                errors,
                 "poll",
                 "onehundred_percent_base",
                 allowed_bases,
                 poll_filter,
                 option_filter_query,
-            ):
-                errors.append(message)
+            )
 
         # pollmethod for topic
-        if message := self._check_allowed_values(
+        self._check_allowed_values(
+            errors,
             "poll",
             "pollmethod",
             ["Y", "N"],
             self._get_filter_by_content_object_collection("topic"),
-        ):
-            errors.append(message)
+        )
 
         # Option is linked to poll
-        self.execute_query(
-            "SELECT id FROM option WHERE poll_id IS NULL AND used_as_global_option_in_poll_id IS NULL;"
+        self._check_with_query(
+            errors,
+            "SELECT id FROM option WHERE poll_id IS NULL AND used_as_global_option_in_poll_id IS NULL;",
+            "Either poll_id or used_as_global_option_in_poll_id must be defined for an option.\nAffected option ids",
         )
-        if entries := self.cursor.fetchall():
-            errors.append(
-                f"Either poll_id or used_as_global_option_in_poll_id must be defined for an option.\n"
-                f"Affected option ids: {[entry['id'] for entry in entries]}."
-            )
 
         # Correct option/content_object_id
-        self.execute_query("""
+        self._check_with_query(
+            errors,
+            """
             SELECT o.id
             FROM poll_t p
-            JOIN option_t o
-                ON o.poll_id = p.id
+            JOIN option_t o ON o.poll_id = p.id
             WHERE (
                 p.global_option_id IS NULL
                 AND p.content_object_id LIKE 'motion/%'
@@ -231,14 +229,13 @@ class Migration(DiffMixin, BaseMigration):
                     OR o.content_object_id NOT LIKE 'motion/%'
                 )
             );
-            """)
-        if entries := self.cursor.fetchall():
-            errors.append(
-                f"Invalid option/content_object_id: collection must be 'motion' if collection of poll/content_object_id is 'motion'.\n"
-                f"Affected option ids: {[entry['id'] for entry in entries]}."
-            )
+            """,
+            "Invalid option/content_object_id: collection must be 'motion' if collection of poll/content_object_id is 'motion'.\nAffected option ids",
+        )
 
-        self.execute_query("""
+        self._check_with_query(
+            errors,
+            """
             SELECT o.id
             FROM option_t o
             JOIN poll_t p
@@ -249,15 +246,14 @@ class Migration(DiffMixin, BaseMigration):
                 o.content_object_id LIKE 'user/%'
                 OR o.content_object_id LIKE 'poll_candidate_list/%'
             );
-            """)
-        if entries := self.cursor.fetchall():
-            errors.append(
-                f"Invalid option/content_object_id: collection must be 'user' or 'poll_candidate_list' if collection of poll/content_object_id is 'assignment'.\n"
-                f"Affected option ids: {[entry['id'] for entry in entries]}."
-            )
+            """,
+            "Invalid option/content_object_id: collection must be 'user' or 'poll_candidate_list' if collection of poll/content_object_id is 'assignment'.\nAffected option ids",
+        )
 
         # option/text for topic polls
-        self.execute_query("""
+        self._check_with_query(
+            errors,
+            """
             SELECT o.id
             FROM poll_t p
             JOIN option_t o ON o.poll_id = p.id
@@ -265,40 +261,35 @@ class Migration(DiffMixin, BaseMigration):
                 p.content_object_id LIKE 'topic/%'
                 AND (o.text IS NULL OR o.text = '')
             );
-            """)
-        if entries := self.cursor.fetchall():
-            errors.append(
-                f"Invalid option/text: can not be empty if collection of poll/content_object_id is 'topic'.\n"
-                f"Affected option ids: {[entry['id'] for entry in entries]}."
-            )
-
-        # Global option exists if global_yes or global_no is True
-        self.execute_query(
-            "SELECT id FROM poll_t WHERE (global_yes = TRUE OR global_no = TRUE OR global_abstain = TRUE) AND (global_option_id IS NULL);"
+            """,
+            "Invalid option/text: can not be empty if collection of poll/content_object_id is 'topic'.\nAffected option ids",
         )
-        if entries := self.cursor.fetchall():
-            errors.append(
-                "poll/global_yes, poll/global_no and poll/global_abstain can be set to 'True' only if poll/global_option_id is defined.\n"
-                f"Affected poll ids: {[entry['id'] for entry in entries]}."
-            )
+
+        # Global option exists if global_yes, global_no or global_abstain is True
+        self._check_with_query(
+            errors,
+            "SELECT id FROM poll_t WHERE (global_yes = TRUE OR global_no = TRUE OR global_abstain = TRUE) AND (global_option_id IS NULL);",
+            "poll/global_yes, poll/global_no and poll/global_abstain can be set to 'True' only if poll/global_option_id is defined.\nAffected poll ids",
+        )
 
         # Valid option/used_as_global_option_in_poll_id
-        self.execute_query("""
+        self._check_with_query(
+            errors,
+            """
             SELECT id
             FROM option o
             WHERE (
                 o.used_as_global_option_in_poll_id IS NOT NULL
                 AND o.used_as_global_option_in_poll_id != o.poll_id
             );
-            """)
-        if entries := self.cursor.fetchall():
-            errors.append(
-                "option/used_as_global_option_in_poll_id must be equal to option/poll_id or Null.\n"
-                f"Affected option ids: {[entry['id'] for entry in entries]}."
-            )
+            """,
+            "option/used_as_global_option_in_poll_id must be equal to option/poll_id or Null.\nAffected option ids",
+        )
 
         # Matching content_object_id for poll and option in motion polls
-        self.execute_query("""
+        self._check_with_query(
+            errors,
+            """
             SELECT DISTINCT(o.id)
             FROM poll_t p
             JOIN option_t o
@@ -308,15 +299,14 @@ class Migration(DiffMixin, BaseMigration):
                 p.content_object_id LIKE 'motion/%'
                 AND p.content_object_id != o.content_object_id
             );
-            """)
-        if entries := self.cursor.fetchall():
-            errors.append(
-                "poll and option content_object_id must match for the motion polls.\n"
-                f"Affected option ids: {[entry['id'] for entry in entries]}."
-            )
+            """,
+            "poll and option content_object_id must match for the motion polls.\nAffected option ids",
+        )
 
-        # One not global option and vote per single-option poll
-        self.execute_query("""
+        # One not global option per single-option poll
+        self._check_with_query(
+            errors,
+            """
             SELECT p.id
             FROM poll_t p
             JOIN option_t o
@@ -327,22 +317,23 @@ class Migration(DiffMixin, BaseMigration):
                     WHERE gop.global_option_id = o.id
                 )
             GROUP BY p.id, p.content_object_id
-            HAVING
+            HAVING (
                 COUNT(o.id) > 1
                 AND (
                     p.content_object_id LIKE 'motion/%'
                     OR COUNT(o.id) FILTER (
                         WHERE o.content_object_id LIKE 'poll_candidate_list/%'
                     ) > 0
-                );
-            """)
-        if entries := self.cursor.fetchall():
-            errors.append(
-                "Only one not global option should exist when poll/content_object_id collection is 'motion' or option/content_object_id collection is 'poll_candidate_list'.\n"
-                f"Affected poll ids: {[entry['id'] for entry in entries]}."
-            )
+                )
+            );
+            """,
+            "Only one not global option should exist when poll/content_object_id collection is 'motion' or option/content_object_id collection is 'poll_candidate_list'.\nAffected poll ids",
+        )
 
-        self.execute_query("""
+        # Only one vote per user per single-option poll
+        self._check_with_query(
+            errors,
+            """
             SELECT array_agg(v.id ORDER BY v.id) AS ids
             FROM vote_t v
             JOIN option_t o ON o.id = v.option_id
@@ -358,15 +349,15 @@ class Migration(DiffMixin, BaseMigration):
             )
             GROUP BY o.poll_id, v.user_token
             HAVING COUNT(v.id) > 1;
-            """)
-        if entries := self.cursor.fetchall():
-            errors.append(
-                "Only one vote per user should exist when poll/content_object_id collection is 'motion' or poll/content_object_id collection is 'assignment' and option/content_object_id collection is 'poll_candidate_list'.\n"
-                f"Affected vote ids groups: {[entry['ids'] for entry in entries]}."
-            )
+            """,
+            "Only one vote per user should exist when poll/content_object_id collection is 'motion' or poll/content_object_id collection is 'assignment' and option/content_object_id collection is 'poll_candidate_list'.\nAffected vote ids groups",
+            error_entry_field="ids",
+        )
 
         # Global option is the only selected option
-        self.execute_query("""
+        self._check_with_query(
+            errors,
+            """
             SELECT array_agg(v.id ORDER BY v.id) AS ids
             FROM vote_t v
             JOIN option_t o ON o.id = v.option_id
@@ -381,19 +372,18 @@ class Migration(DiffMixin, BaseMigration):
                 COUNT(v.id) > 1
                 AND BOOL_OR(p.global_option_id = o.id)
             );
-            """)
-        if entries := self.cursor.fetchall():
-            errors.append(
-                "When global option is selected, it must be the only selected option in a split vote.\n"
-                f"Affected vote ids groups: {[entry['ids'] for entry in entries]}."
-            )
+            """,
+            "When global option is selected, it must be the only selected option in a split vote.\nAffected vote ids groups",
+            error_entry_field="ids",
+        )
 
         # vote/value
-        if message := self._check_allowed_values("vote", "value", ["Y", "N", "A"]):
-            errors.append(message)
+        self._check_allowed_values(errors, "vote", "value", ["Y", "N", "A"])
 
         # Same weight per user_token + poll_id for selection and rating-approval polls
-        self.execute_query("""
+        self._check_with_query(
+            errors,
+            """
             SELECT array_agg(v.id ORDER BY v.id) AS ids
             FROM vote_t v
             JOIN option_t o ON o.id = v.option_id
@@ -405,45 +395,42 @@ class Migration(DiffMixin, BaseMigration):
                 )
             WHERE (
                 p.content_object_id LIKE 'topic/%'
-                OR(
+                OR (
                     o.content_object_id LIKE 'user/%'
                     AND p.max_votes_per_option <= 1
                 )
             )
             GROUP BY o.poll_id, v.user_token
             HAVING COUNT(DISTINCT(v.weight)) > 1;
-            """)
-        if entries := self.cursor.fetchall():
-            errors.append(
-                "All parts of a split vote must have the same weight.\n"
-                f"Affected vote ids groups: {[entry['ids'] for entry in entries]}."
-            )
+            """,
+            "All parts of a split vote must have the same weight.\nAffected vote ids groups",
+            error_entry_field="ids",
+        )
 
         # Fields that get merged for multi-option polls have same values
         for column in ["user_id", "delegated_user_id"]:
-            # TODO: handle merged users
-            self.execute_query(sql.SQL("""
-                SELECT array_agg(v.id ORDER BY v.id) AS ids
-                FROM vote_t v
-                JOIN option_t o ON o.id = v.option_id
-                JOIN poll_t p
-                    ON p.type != 'analog'
-                    AND (
-                        p.id = o.poll_id
-                        OR p.global_option_id = o.id
+            self._check_with_query(
+                errors,
+                sql.SQL("""
+                    SELECT array_agg(v.id ORDER BY v.id) AS ids
+                    FROM vote_t v
+                    JOIN option_t o ON o.id = v.option_id
+                    JOIN poll_t p
+                        ON p.type != 'analog'
+                        AND (
+                            p.id = o.poll_id
+                            OR p.global_option_id = o.id
+                        )
+                    WHERE (
+                        p.content_object_id LIKE 'topic/%'
+                        OR o.content_object_id LIKE 'user/%'
                     )
-                WHERE (
-                    p.content_object_id LIKE 'topic/%'
-                    OR o.content_object_id LIKE 'user/%'
-                )
-                GROUP BY o.poll_id, v.user_token
-                HAVING COUNT(DISTINCT(v.{column})) > 1;
-                    """).format(column=sql.Identifier(column)))
-            if entries := self.cursor.fetchall():
-                errors.append(
-                    f"vote/{column} must be the same for all the votes with the same poll_id + user_token. \n"
-                    f"Affected vote ids groups: {[entry['ids'] for entry in entries]}."
-                )
+                    GROUP BY o.poll_id, v.user_token
+                    HAVING COUNT(DISTINCT(v.{column})) > 1;
+                """).format(column=sql.Identifier(column)),
+                f"vote/{column} must be the same for all the votes with the same poll_id + user_token.\nAffected vote ids groups",
+                error_entry_field="ids",
+            )
 
         if errors:
             errors_str = "\n\n".join(
@@ -1407,14 +1394,15 @@ class Migration(DiffMixin, BaseMigration):
     # -- Helpers specific for this migration --
     def _check_allowed_values(
         self,
+        errors: list[str],
         collection: str,
         column: str,
         allowed_values: list[Any],
         filter_operator: Filter | None = None,
         option_filter_query: str | None = None,
-    ) -> str | None:
+    ) -> None:
         arguments: SqlArguments = []
-        table = f"{collection}_t"
+        table = self.get_table_name(collection)
 
         filter_: Filter = Not(FilterOperator(column, "in", allowed_values))
         if filter_operator:
@@ -1454,12 +1442,24 @@ class Migration(DiffMixin, BaseMigration):
                     [ids],
                 ).fetchall()
             ]
-            return (
+            errors.append(
                 f"Invalid values in {collection}/{column} for ids: {ids}.\n"
                 f"Value must be one of: {allowed_values}.\n"
                 f"Found invalid values: {found_invalid_values}."
             )
-        return None
+
+    def _check_with_query(
+        self,
+        errors: list[str],
+        query: sql.Composed | str,
+        base_error: str,
+        error_entry_field: str = "id",
+    ) -> None:
+        self.execute_query(query)
+        if entries := self.cursor.fetchall():
+            errors.append(
+                f"{base_error}: {[entry[error_entry_field] for entry in entries]}."
+            )
 
     def _assign_configs_to_polls(
         self, poll_config_collection: str, poll_ids: list[int]

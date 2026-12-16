@@ -2599,9 +2599,9 @@ class TestMigration104(BaseMigrationTestCase):
             expected_errors += (
                 "\n\nAll parts of a split vote must have the same weight.\n"
                 "Affected vote ids groups: [[72, 73, 74]].\n\n"
-                "vote/user_id must be the same for all the votes with the same poll_id + user_token. \n"
+                "vote/user_id must be the same for all the votes with the same poll_id + user_token.\n"
                 "Affected vote ids groups: [[80, 81], [82, 83, 84]].\n\n"
-                "vote/delegated_user_id must be the same for all the votes with the same poll_id + user_token. \n"
+                "vote/delegated_user_id must be the same for all the votes with the same poll_id + user_token.\n"
                 "Affected vote ids groups: [[78, 79], [82, 83, 84]]."
             )
         assert result["exception"] == expected_errors
