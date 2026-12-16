@@ -194,6 +194,9 @@ class ActionHandler(BaseHandler):
                                     self.on_success = tmp_on_success
                                     error = cast(ActionError, exception.get_json())
                                     results.append(error)
+                                except (DatabaseError, InterfaceError) as e:
+                                    self.logger.error(str(e))
+                                    conn.refresh()
                                 self.datastore.reset()
 
                         # execute database cleanup methods

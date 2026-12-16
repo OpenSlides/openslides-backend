@@ -2,7 +2,7 @@ import threading
 from collections import defaultdict
 from typing import Any
 
-from psycopg import Connection, adapt, rows, sql
+from psycopg import adapt, sql
 from psycopg.errors import (
     CheckViolation,
     DatabaseError,
@@ -29,6 +29,7 @@ from openslides_backend.models.fields import (
     RelationListField,
 )
 from openslides_backend.services.postgresql.db_connection_handling import (
+    ConnectionContext,
     retry_on_db_failure,
 )
 from openslides_backend.shared.exceptions import (
@@ -72,7 +73,7 @@ class DatabaseWriter(SqlQueryHelper):
     env: Env
 
     def __init__(
-        self, connection: Connection[rows.DictRow], logging: LoggingModule, env: Env
+        self, connection: ConnectionContext, logging: LoggingModule, env: Env
     ) -> None:
         self.env = env
         self.logger = logging.getLogger(__name__)
@@ -662,4 +663,4 @@ class DatabaseWriter(SqlQueryHelper):
         with self.connection.cursor() as curs:
             curs.execute("SELECT tablename from pg_tables WHERE schemaname = 'public'")
             table_names = ", ".join(table["tablename"] for table in curs.fetchall())
-        self.connection.execute(f"TRUNCATE TABLE {table_names} RESTART IDENTITY;")
+            curs.execute(f"TRUNCATE TABLE {table_names} RESTART IDENTITY;")

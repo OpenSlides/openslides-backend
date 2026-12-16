@@ -2,7 +2,7 @@ from collections import defaultdict
 from collections.abc import Sequence
 from typing import Any, cast
 
-from psycopg import Connection, rows, sql
+from psycopg import sql
 
 from openslides_backend.models.base import model_registry
 from openslides_backend.models.fields import (
@@ -14,6 +14,9 @@ from openslides_backend.models.fields import (
 from openslides_backend.services.database.interface import (
     COLLECTION_MAX_LEN,
     FQID_MAX_LEN,
+)
+from openslides_backend.services.postgresql.db_connection_handling import (
+    ConnectionContext,
 )
 from openslides_backend.shared.exceptions import (
     BadCodingException,
@@ -96,7 +99,7 @@ class ExtendedDatabase(Database):
     never_lock: bool = False
 
     def __init__(
-        self, connection: Connection[rows.DictRow], logging: LoggingModule, env: Env
+        self, connection: ConnectionContext, logging: LoggingModule, env: Env
     ) -> None:
         self.env = env
         self.logger = logging.getLogger(__name__)

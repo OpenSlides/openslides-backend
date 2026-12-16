@@ -1,10 +1,11 @@
 from collections.abc import Generator
 
 import pytest
-from psycopg import Connection, Cursor
+from psycopg import Cursor
 from psycopg.rows import DictRow
 
 from openslides_backend.services.postgresql.db_connection_handling import (
+    ConnectionContext,
     env,
     get_new_os_conn,
 )
@@ -71,7 +72,7 @@ def setup_pytest_session() -> Generator[None]:
 
 
 @pytest.fixture(autouse=True)
-def db_connection() -> Generator[Connection[DictRow], None, None]:
+def db_connection() -> Generator[ConnectionContext, None, None]:
     """Generates and yields a Connection object for setting up initial test data and truncating changes afterwards."""
     with get_new_os_conn() as conn:
         with conn.cursor() as curs:

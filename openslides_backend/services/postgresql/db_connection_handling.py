@@ -1,12 +1,12 @@
 import logging
 import os
 from collections.abc import Callable
-from contextlib import _GeneratorContextManager
+from contextlib import AbstractContextManager
 from functools import wraps
 from time import sleep
-from typing import Any
+from typing import Any, Self
 
-from psycopg import Connection, IsolationLevel, OperationalError, connect, rows
+from psycopg import Connection, Cursor, IsolationLevel, OperationalError, connect, rows
 from psycopg_pool import ConnectionPool
 
 from openslides_backend.shared.env import Environment
@@ -30,17 +30,36 @@ class ConnectionContext:
     Sets autocommit to False and transaction isolation to REPEATABLE_READ.
     """
 
-    def __init__(self, context_manager: _GeneratorContextManager) -> None:
-        self.connection_context = context_manager
+    def __init__(
+        self, connection_factory: Callable[[], AbstractContextManager]
+    ) -> None:
+        self._connection_factory = connection_factory
 
-    def __enter__(self) -> Connection[rows.DictRow]:
+    def __enter__(self) -> Self:
+        self.connection_context = self._connection_factory()  # fresh CM each time
         self.connection = self.connection_context.__enter__()
         self.connection.autocommit = False
         self.connection.set_isolation_level(IsolationLevel.REPEATABLE_READ)
-        return self.connection
+        return self
 
     def __exit__(self, exception, exception_value, traceback) -> None:  # type: ignore
         self.connection_context.__exit__(exception, exception_value, traceback)
+
+    def refresh(self) -> Self:
+        """
+        Return the current (possibly broken) connection to the pool and acquire a fresh one.
+        """
+        self.__exit__(None, None, None)
+        return self.__enter__()
+
+    def cursor(self, *args: Any) -> Cursor[dict[str, Any]]:
+        return self.connection.cursor(*args)
+
+    def commit(self, *args: Any) -> None:
+        return self.connection.commit(*args)
+
+    def set_isolation_level(self, *args: Any) -> None:
+        return self.connection.set_isolation_level(*args)
 
 
 def create_os_conn_pool(open: bool = True) -> ConnectionPool[Connection[rows.DictRow]]:
@@ -88,7 +107,7 @@ def get_current_os_conn_pool() -> ConnectionPool[Connection[rows.DictRow]]:
 def get_new_os_conn() -> ConnectionContext:
     os_conn_pool = get_current_os_conn_pool()
     os_conn_pool.check()
-    return ConnectionContext(os_conn_pool.connection())
+    return ConnectionContext(os_conn_pool.connection)
 
 
 def get_unpooled_db_connection(

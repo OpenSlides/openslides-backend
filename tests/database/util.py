@@ -5,7 +5,11 @@ from typing import Any, Self
 from unittest.mock import patch
 
 import pytest
-from psycopg import Connection, Cursor, rows, sql
+from psycopg import Cursor, rows, sql
+
+from openslides_backend.services.postgresql.db_connection_handling import (
+    ConnectionContext,
+)
 
 
 def performance(func: Callable) -> Callable:
@@ -33,7 +37,7 @@ class TestPerformance:
 
     __test__ = False
 
-    def __init__(self, connection: Connection[rows.DictRow]) -> None:
+    def __init__(self, connection: ConnectionContext) -> None:
         self.connection = connection
         self.performance_info: dict[str, int | float] = {}
 
@@ -68,11 +72,9 @@ class CursorMock(Cursor[rows.DictRow]):
     Loops through the call of `execute` to the actual cursor object.
     """
 
-    def __init__(
-        self, tp: TestPerformance, connection: Connection[rows.DictRow]
-    ) -> None:
+    def __init__(self, tp: TestPerformance, connection: ConnectionContext) -> None:
         self.performance_info = tp.performance_info
-        super().__init__(connection)
+        super().__init__(connection.connection)
 
     def execute(self, statement: sql.SQL, arguments: list[Any]) -> Self:  # type: ignore
         self.performance_info["requests_count"] += 1
