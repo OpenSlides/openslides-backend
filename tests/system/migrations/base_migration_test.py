@@ -12,6 +12,7 @@ from unittest.mock import DEFAULT as mockdefault
 from unittest.mock import MagicMock, Mock, patch
 from zoneinfo import ZoneInfo
 
+import pytest
 from psycopg import Cursor, sql
 from psycopg.rows import DictRow
 
@@ -327,7 +328,7 @@ class BaseMigrationTestCase(TestCase):
         if expected_count > 0:
             assert result, f"Database did not contain a result for this query.\n{query}"
         if result and (count := result["count"]) != expected_count:
-            raise Exception(
+            raise pytest.fail(
                 f"Entries count mismatch for {table_name}. Expected: {expected_count}, received: {count}."
             )
 
@@ -350,7 +351,7 @@ class BaseMigrationTestCase(TestCase):
         else:
             assert result, f"Database did not contain a result for this query.\n{query}"
         if value is not None and result != value:
-            raise Exception(
+            raise pytest.fail(
                 f"Database did not contain the expected result '{value} vs {result}' for this query.\n{query}"
             )
 
@@ -371,7 +372,7 @@ class BaseMigrationTestCase(TestCase):
                     [arguments],
                 )
                 if entries_exist := curs.fetchall():
-                    raise Exception(
+                    raise pytest.fail(
                         f"No {view_name} entries should match the filter: {filter_}.\n"
                         f"Found entries with ids: {[entry['id'] for entry in entries_exist]}\n"
                     )
@@ -605,4 +606,4 @@ class BaseMigrationTestCase(TestCase):
                 errors.append(f"\t{fqid}:")
                 for column, actual, expected in diff:
                     errors.append(f"\t\t{column}: {actual} (expected: {expected})")
-        raise Exception("\n".join(errors))
+        raise pytest.fail("\n".join(errors))
