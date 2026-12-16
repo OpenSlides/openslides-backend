@@ -132,6 +132,11 @@ class BaseMigration:
         arguments: list[Any] | None = None,
         log: bool = True,
     ) -> None:
+        """
+        Executes the given query.
+        If cls.verbose and log are set to True, logs the query and the arguments.
+        """
+
         if self.verbose and log:
             query_string = dedent(
                 query if isinstance(query, str) else query.as_string(self.cursor)
@@ -158,6 +163,19 @@ class BaseMigration:
         filter_migration_table: Filter | None = None,
         joined_tables: list[JoinedTable] | None = None,
     ) -> None:
+        """
+        Updates rows in target table using the values provided in 'new_values'.
+
+        Optional 'filter_target_table' can be used to restrict which target
+        rows are updated.
+
+        Optional 'filter_migration_table' can be used to restrict the update
+        based on conditions in the corresponding migration table. The target
+        and migration tables are joined using their 'id' columns.
+
+        Optional 'joined_tables' can be used to define additional source tables
+        whose filters restrict which target rows are updated.
+        """
         arguments: SqlArguments = []
         conditions = []
 
@@ -351,6 +369,18 @@ class BaseMigration:
         copy_from_source_table: list[ColumnDataSource],
         filter_target_table: Filter | None = None,
     ) -> None:
+        """
+        Updates rows in the target table defined by 'collection' by copying
+        values from the corresponding migration table.
+
+        Source and target columns are defined in 'copy_from_source_table'.
+
+        Optional 'filter_target_table' can be used to restrict which target
+        rows are updated.
+
+        Only columns defined in 'copy_from_source_table' are updated.
+        """
+
         self.update_from_other_table(
             UpdateFromTables(
                 target_table=TableRef(collection, False),
@@ -373,6 +403,19 @@ class BaseMigration:
         filter_target_table: Filter | None = None,
         common_table_expression: sql.SQL | None = None,
     ) -> None:
+        """
+        Updates rows in the target table using values selected from the joined
+        source tables.
+
+        Target columns and their corresponding source values are defined
+        by 'copy_from_source_tables'.
+
+        Optional 'filter_target_table' can be used to restrict which target
+        rows are updated.
+
+        Optional 'common_table_expression' can be used to prepend a common
+        table expression (CTE) to the generated SQL query.
+        """
         arguments: SqlArguments = []
         joined_tables_parts: list[JoinedTableParts] = self._get_joined_tables_data(
             copy_from_source_tables.joined_sources, arguments
@@ -541,8 +584,10 @@ class BaseMigration:
         self.execute_query(query, [*values_arguments, *filter_arguments])
 
     def adjust_id_sequence(self, collection: Collection) -> None:
-        table_name = f"{collection}_t"
-
+        """
+        Adjusts the ID sequence of the collection table to match its current maximum ID.
+        """
+        table_name = get_table_name(collection)
         self.execute_query(f"SELECT MAX(id) FROM {table_name};")
         if (result := self.cursor.fetchone()) and (maximum := result.get("max", 0)) > 1:
             self.execute_query(f"SELECT setval('{table_name}_id_seq', {maximum});")
@@ -589,6 +634,9 @@ class BaseMigration:
     def _get_join_conditions_for_values(
         self, values_source: ValuesSource, left_table: TableRef
     ) -> list[sql.Composable]:
+        """
+        Builds join conditions between a values source and a table.
+        """
         return MigrationSqlHelper.get_conditions_for_join(
             self.cursor,
             values_source.alias,
@@ -604,6 +652,10 @@ class BaseMigration:
         join_tables: list[TableDataSource],
         arguments: SqlArguments,
     ) -> list[JoinedTableParts]:
+        """
+        Builds join data for the specified source tables.
+        Updates the given arguments.
+        """
         result: list[JoinedTableParts] = []
         for data_source in join_tables:
             source_table = data_source.source_table
@@ -641,6 +693,9 @@ class BaseMigration:
         left_table: TableRef,
         arguments: SqlArguments,
     ) -> JoinedTableParts:
+        """
+        Builds join data for a values source. Updates the given arguments.
+        """
         return JoinedTableParts(
             "inner",
             MigrationSqlHelper.build_values_table(values_source, arguments),
@@ -653,6 +708,9 @@ class BaseMigration:
         target_table: TableRef,
         target_columns: list[Column],
     ) -> sql.Composed:
+        """
+        Joins normalized select columns into a SQL expression.
+        """
         return sql.SQL(", ").join(
             self._normalize_select_columns(select_columns, target_table, target_columns)
         )
@@ -663,6 +721,10 @@ class BaseMigration:
         target_table: TableRef,
         target_columns: list[Column],
     ) -> list[sql.Composable]:
+        """
+        Normalizes select columns by adding target column types to column
+        references and converting them into SQL expressions.
+        """
         MigrationSqlHelper.add_type_to_column_refs(
             self.cursor,
             target_table.table_name,

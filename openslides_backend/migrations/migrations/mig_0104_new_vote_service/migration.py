@@ -498,6 +498,8 @@ class Migration(DiffMixin, BaseMigration):
         poll_type_to_visibility_map: list[tuple[str, str]],
         poll_onehundred_percent_bases_map: dict[str, str],
     ) -> None:
+        # For each poll type map target column name in meeting_poll_setting_t
+        # to the source column name in meeting_m
         fields_maps_by_poll_type = {
             "assignment": {
                 "group_ids": "assignment_poll_default_group_ids",
@@ -521,6 +523,9 @@ class Migration(DiffMixin, BaseMigration):
                 "sort_result_by_votes": "poll_sort_poll_result_by_votes",
             },
         }
+
+        # Extend base onehundred_percent_base map with the default value that should be set
+        # if the source value is None
         meeting_m = TableRef("meeting", True)
         base_values_source = [
             {"origin": origin, "target": target}
@@ -540,6 +545,11 @@ class Migration(DiffMixin, BaseMigration):
                     {"origin": field_name, "target": field_name},
                 ),
             )
+
+        # Defines mapping between meeting_m/*_poll_default_method and meeting_poll_setting_t/method
+        # for motion and assignemnt polls. Default is used when value is None or does not match map keys.
+        # No map is defined for topic polls. All of the topic meeting_poll_settings should have
+        # the same method after the migration.
         methods_map = {
             "assignment": {
                 "map": (
