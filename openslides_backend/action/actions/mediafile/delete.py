@@ -41,7 +41,7 @@ class MediafileDelete(MediafileMixin, DeleteAction):
                     tree_ids.extend(self.get_tree_ids(child_id))
         return tree_ids
 
-    def get_on_success_transaction_based(self, action_data: ActionData) -> Callable[[], None] | None:
+    def get_on_success(self, action_data: ActionData) -> Callable[[], None] | None:
         def on_success() -> None:
             for id_ in self.mediafile_ids:
                 self.media.delete_mediafile(id_)
