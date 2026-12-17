@@ -16,7 +16,8 @@ class Migration(BaseMigration):  # use MigrationHelper.write_line at any point t
 This can include certain functions that can be found by the loader. A psycopg cursor object will be passed as a function parameter. The schema alterations should be stored next to it as `schema_diff.sql` which can automatically be generated with the make target `generate-migration-diff`. See the documentation within the executed python script. Other artefacts solely for the use of this migration should also be stored in this folder.
 
 Possible functions in the migration class are optional and defined as follows:
- * check_prerequisites: should check all necessities that need to be set before a migration can complete successfully
+ * check_env_prerequisites: should check all necessities that need to be set in the environment before a migration can complete successfully
+ * check_db_prerequisites: should check the data integrity of the tables and columns to be migrated
  * data_preparation: should do necessary stashing of information that would get lost due to schema changes
  * data_definition: should stay unused but may be useful in very rare cases where the manual diff changes should stay separate from generated ones or where logic needs to be applied to recover something
  * data_manipulation: should alter the data within the tables

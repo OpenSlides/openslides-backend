@@ -1,6 +1,8 @@
 from psycopg import sql
 
-from openslides_backend.migrations.migration_helper import MigrationState
+from openslides_backend.migrations.migrations.mig_0103_update_indexes.indexes import (
+    schema_indexes,
+)
 from openslides_backend.services.postgresql.db_connection_handling import (
     get_new_os_conn,
 )
@@ -163,13 +165,13 @@ class TestMigration103(BaseMigrationTestCase):
                 for index in indexes_to_create:
                     self.assert_index_not_exists(curs, index)
 
-        manager = self.create_migration_manager()
-        intermediate_result = self.make_migration_request(manager)
-        assert (
-            intermediate_result["status"] != MigrationState.MIGRATION_FAILED
-        ), f"Migration failed with message: {intermediate_result['exception']}."
-        self.wait_for_migration_thread(self.MAX_WAIT)
-        self.assert_migration_finalized()
+        self.make_migration_request(self.create_migration_manager_with_logger())
+        self.assertEqual(
+            self.logger.debug.call_count,
+            self._get_expected_logs_count(
+                constraints_to_create, indexes_to_create, indexes_to_drop
+            ),
+        )
 
         with get_new_os_conn() as conn:
             with conn.cursor() as curs:
@@ -270,3 +272,30 @@ class TestMigration103(BaseMigrationTestCase):
                     "idx_history_entry_t_position_id",
                 ]:
                     self.assert_index_exists(curs, index)
+
+    @staticmethod
+    def _get_expected_logs_count(
+        constraints_to_recreate: dict[str, str],
+        indexes_to_recreate: list[str],
+        indexes_to_drop: list[str],
+    ) -> int:
+        # All unique constraints have to be recreated
+        # Filtering to exclude the overlap with the corrupted names
+        count_to_recreate = (
+            len(
+                [
+                    index_name
+                    for table, indexes in schema_indexes.items()
+                    for index_name, index_def in indexes.items()
+                    if index_def["contype"] == "u"
+                    and index_name not in constraints_to_recreate
+                ]
+            )
+            + len(constraints_to_recreate)
+            + len(indexes_to_recreate)
+        )
+        count_to_drop = len(indexes_to_drop) - len(indexes_to_recreate)
+        # 2 additional calls:
+        #   - Create WSGI application
+        #   - Select query at the migration start
+        return count_to_recreate * 2 + count_to_drop + 2

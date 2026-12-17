@@ -1,9 +1,6 @@
 from collections import defaultdict
 from typing import Any
 
-from psycopg import Cursor
-from psycopg.rows import DictRow
-
 from openslides_backend.migrations.base import BaseMigration
 
 from .indexes import schema_indexes
@@ -70,10 +67,9 @@ class Migration(BaseMigration):
         "vote",
     ]
 
-    @staticmethod
-    def data_definition(curs: Cursor[DictRow]) -> None:
+    def data_definition(self) -> None:
         # Fetch indexes from the database
-        curs.execute(
+        self.execute_query(
             """
             SELECT
                 i.tablename,
@@ -94,7 +90,7 @@ class Migration(BaseMigration):
             [[f"{collection}_t" for collection in Migration.ORIGIN_COLLECTIONS]],
         )
         database_indexes = {
-            row["tablename"]: row["indexnames"] for row in curs.fetchall()
+            row["tablename"]: row["indexnames"] for row in self.cursor.fetchall()
         }
 
         # Calculate diff
@@ -124,22 +120,24 @@ class Migration(BaseMigration):
         for table_name, drop_indexes in drop.items():
             for name, contype in drop_indexes.items():
                 if contype in ["u", "p"]:
-                    curs.execute(f"ALTER TABLE {table_name} DROP CONSTRAINT {name};")
+                    self.execute_query(
+                        f"ALTER TABLE {table_name} DROP CONSTRAINT {name};"
+                    )
                 else:
-                    curs.execute(f"DROP INDEX {name};")
+                    self.execute_query(f"DROP INDEX {name};")
         for table_name, create_indexes in create.items():
             for name, attributes in create_indexes.items():
                 if attributes["contype"] == "u":
                     strict = " NULLS NOT DISTINCT" if attributes.get("strict") else ""
                     deferrable = "" if table_name.startswith("gm_") else " DEFERRABLE"
-                    curs.execute(
+                    self.execute_query(
                         f"ALTER TABLE {table_name} ADD CONSTRAINT {name} UNIQUE{strict} ({attributes['fields']}){deferrable};"
                     )
                 elif attributes["contype"] == "p":
-                    curs.execute(
+                    self.execute_query(
                         f"ALTER TABLE {table_name} ADD CONSTRAINT {name} PRIMARY KEY ({attributes['fields']});"
                     )
                 else:
-                    curs.execute(
+                    self.execute_query(
                         f"CREATE INDEX {name} ON {table_name} ({attributes['field']});"
                     )
