@@ -1,5 +1,6 @@
 import base64
 import mimetypes
+from collections.abc import Callable
 from datetime import datetime
 from io import BytesIO
 from typing import Any, TypedDict, cast
@@ -16,12 +17,13 @@ from ....models.models import Mediafile, MeetingMediafile
 from ....permissions.permissions import Permissions
 from ....shared.exceptions import ActionException
 from ....shared.filters import And, FilterOperator
+from ....shared.interfaces.write_request import WriteRequest
 from ....shared.patterns import KEYSEPARATOR
 from ...action import original_instances
 from ...generics.create import CreateAction
 from ...util.default_schema import DefaultSchema
 from ...util.register import register_action
-from ...util.typing import ActionData
+from ...util.typing import ActionData, ActionResults
 from .delete import MediafileDelete
 from .mixins import MediafileCreateMixin
 
@@ -47,6 +49,16 @@ class MediafileUploadAction(MediafileCreateMixin, CreateAction):
         },
     )
     permission = Permissions.Mediafile.CAN_MANAGE
+
+    def perform(
+        self,
+        action_data: ActionData,
+        user_id: int,
+        internal: bool = False,
+        is_sub_call: bool = False,
+    ) -> tuple[WriteRequest | None, ActionResults | None]:
+        self.mediafile_ids: list[int] = []
+        return super().perform(action_data, user_id, internal, is_sub_call)
 
     @original_instances
     def get_updated_instances(self, action_data: ActionData) -> ActionData:
@@ -166,6 +178,7 @@ class MediafileUploadAction(MediafileCreateMixin, CreateAction):
         else:
             self.handle_orga_meeting_mediafile_creation(instance)
         self.media.upload_mediafile(file_, id_, cast(str, use_mimetype))
+        self.mediafile_ids.append(id_)
         return instance
 
     def get_pdf_information(self, file_bytes: bytes) -> PDFInformation:
@@ -179,3 +192,15 @@ class MediafileUploadAction(MediafileCreateMixin, CreateAction):
                 "pages": 0,
                 "encrypted": True,
             }
+
+    def get_on_failure(self, action_data: ActionData) -> Callable[[], None] | None:
+        def on_failure() -> None:
+            for id_ in self.mediafile_ids:
+                try:
+                    self.media.delete_mediafile(id_)
+                except Exception as e:
+                    self.logger.error(
+                        f"Cleanup after failed {self.name} resulted in error for (and likely non-deletion of) mediafile {id_}: {str(e)}"
+                    )
+
+        return on_failure

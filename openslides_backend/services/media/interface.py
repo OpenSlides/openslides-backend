@@ -16,7 +16,7 @@ class MediaService(Protocol):
         ...
 
     @abstractmethod
-    def upload_resource(self, file: str, id: int, mimetype: str) -> None:
+    def duplicate_mediafile(self, source_id: int, target_id: int) -> None:
         """
         Throws a MediaServiceException, if there is a ConnectionError or
         any Error reported from MediaService-Request
@@ -24,7 +24,7 @@ class MediaService(Protocol):
         ...
 
     @abstractmethod
-    def duplicate_mediafile(self, source_id: int, target_id: int) -> None:
+    def delete_mediafile(self, id_: int) -> None:
         """
         Throws a MediaServiceException, if there is a ConnectionError or
         any Error reported from MediaService-Request

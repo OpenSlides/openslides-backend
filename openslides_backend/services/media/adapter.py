@@ -27,15 +27,17 @@ class MediaServiceAdapter(MediaService):
         subpath = "upload_mediafile"
         self._upload(file, id, mimetype, subpath)
 
-    def upload_resource(self, file: str, id: int, mimetype: str) -> None:
-        subpath = "upload_resource"
-        self._upload(file, id, mimetype, subpath)
-
     def duplicate_mediafile(self, source_id: int, target_id: int) -> None:
         url = self.media_url + "duplicate_mediafile/"
         payload = {"source_id": source_id, "target_id": target_id}
         self._handle_upload(url, payload, description="Duplicate of mediafile: ")
         self.logger.debug("File successfully duplicated on the media service")
+
+    def delete_mediafile(self, id_: int) -> None:
+        url = self.media_url + "delete_mediafile/"
+        payload = {"id": id_}
+        self._handle_upload(url, payload, description="Delete mediafile: ")
+        self.logger.debug("File successfully deleted from the media service")
 
     def _handle_upload(
         self, url: str, payload: dict[str, Any], description: str

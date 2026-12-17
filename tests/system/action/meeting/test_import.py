@@ -1088,9 +1088,35 @@ class MeetingImport(BaseActionTestCase):
         mediafile = self.assert_model_exists("mediafile/1", {"owner_id": "meeting/2"})
         assert mediafile.get("blob") is None
         self.media.upload_mediafile.assert_called_with(file_content, 1, "text/plain")
+        self.media.delete_mediafile.assert_not_called()
         self.assert_model_exists(
             "meeting_mediafile/1", {"mediafile_id": 1, "meeting_id": 2}
         )
+
+    def test_use_blobs_and_fail_miserably(self) -> None:
+        file_content = base64.b64encode(b"testtesttest").decode()
+        request_data = self.create_request_data(
+            {
+                "mediafile": {"1": self.get_mediafile_data(1)},
+                "meeting_mediafile": {"1": self.get_meeting_mediafile_data(1)},
+            }
+        )
+        request_data["meeting"]["meeting"]["1"]["mediafile_ids"] = [1]
+        request_data["meeting"]["meeting"]["1"]["meeting_mediafile_ids"] = [1]
+
+        # break the data
+        request_data["meeting"]["projector"]["1"]["scroll"] = -1
+
+        response = self.request("meeting.import", request_data)
+        self.assert_status_code(response, 400)
+        assert (
+            response.json["message"]
+            == "Invalid data for projector/2/scroll: data must be bigger than or equal to 0"
+        )
+        self.media.upload_mediafile.assert_called_with(file_content, 1, "text/plain")
+        self.media.delete_mediafile.assert_called_with(1)
+        self.assert_model_not_exists("mediafile/1")
+        self.assert_model_not_exists("meeting_mediafile/1")
 
     def test_inherited_access_group_ids_none(self) -> None:
         request_data = self.create_request_data(

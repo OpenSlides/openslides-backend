@@ -483,11 +483,12 @@ class BaseSystemTestCase(TestCase):
         is_directory: bool = False,
         parent_id: int = 0,
         file_type: str = "text",
+        token: str | None = None,
     ) -> None:
         """
         If `owner_meeting_id` is specified, creates meeting-wide mediafile
         belonging to this meeting. Otherwise, creates published
-        organization-wide mediafile.
+        organization-wide mediafile unless token is set.
 
         If parent_id is provided, parent must have `is_directory=True`
         and belong to the same `owner_id`.
@@ -505,8 +506,9 @@ class BaseSystemTestCase(TestCase):
                 else ONE_ORGANIZATION_FQID
             ),
             "published_to_meetings_in_organization_id": (
-                ONE_ORGANIZATION_ID if not owner_meeting_id else None
+                ONE_ORGANIZATION_ID if not owner_meeting_id and not token else None
             ),
+            "token": token if not owner_meeting_id else None,
         }
 
         if not is_directory:

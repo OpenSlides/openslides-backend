@@ -1,4 +1,5 @@
 import re
+from collections.abc import Callable
 from datetime import datetime
 from typing import Any
 from zoneinfo import ZoneInfo
@@ -49,6 +50,7 @@ class MediafileDuplicateToAnotherMeetingAction(MediafileCreateMixin, CreateActio
         return action_data
 
     def prefetch(self, action_data: ActionData) -> None:
+        self.mediafile_ids: list[int] = []
         self.datastore.get_many(
             [
                 GetManyRequest(
@@ -77,8 +79,21 @@ class MediafileDuplicateToAnotherMeetingAction(MediafileCreateMixin, CreateActio
             instance["pdf_information"] = Jsonb(raw_pdf_information)
 
         if not instance.get("is_directory"):
-            self.media.duplicate_mediafile(origin_id, instance["id"])
+            self.media.duplicate_mediafile(origin_id, id_ := instance["id"])
+            self.mediafile_ids.append(id_)
         return instance
+
+    def get_on_failure(self, action_data: ActionData) -> Callable[[], None] | None:
+        def on_failure() -> None:
+            for id_ in self.mediafile_ids:
+                try:
+                    self.media.delete_mediafile(id_)
+                except Exception as e:
+                    self.logger.error(
+                        f"Cleanup after failed {self.name} resulted in error for (and likely non-deletion of) mediafile {id_}: {str(e)}"
+                    )
+
+        return on_failure
 
     def ensure_unique_title_within_parent(self, instance: dict[str, Any]) -> None:
         """

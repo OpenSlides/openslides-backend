@@ -1338,7 +1338,6 @@ class MotionCreateForwardedTest(CreateForwardedBaseTestCase):
 class BaseMotionForwardTestCaseWithAttachments(CreateForwardedBaseTestCase):
     def setUp(self) -> None:
         super().setUp()
-        self.media.duplicate_mediafile = MagicMock()
         self.test_models: dict[str, dict[str, Any]] = {
             "motion_state/1": {
                 "allow_motion_forwarding": True,
@@ -1478,6 +1477,89 @@ class CreateForwardedTestWithAttachmentsSimple(
             "meeting_mediafile/12",
             {"meeting_id": 4, "mediafile_id": 2, "attachment_ids": ["motion/13"]},
         )
+
+    def test_forward_with_attachments_second_motion_fails(self) -> None:
+        """
+        Ensure that:
+        1. Meeting-wide mediafile is duplicated in the database and media-service;
+        2. meeting_mediafile is created in the new meeting, points to the new mediafile
+            and is attached to the new motion.
+        """
+        self.set_test_models()
+        self.create_meeting(12)
+        self.create_mediafile(1, 1)
+        self.create_meeting_mediafile(
+            base=11, mediafile_id=1, meeting_id=1, motion_ids=[12]
+        )
+        response = self.request_multi(
+            "motion.create_forwarded",
+            [
+                {
+                    "title": "Mot 1",
+                    "meeting_id": 4,
+                    "origin_id": 12,
+                    "text": "test",
+                    "with_attachments": True,
+                },
+                {
+                    "title": "Mot 1",
+                    "meeting_id": 12,
+                    "origin_id": 12,
+                    "text": "test",
+                    "with_attachments": True,
+                },
+            ],
+        )
+        self.assert_status_code(response, 400)
+        assert response.json["message"] == "Committee id 71 not in [63]"
+        self.assertEqual(self.media.duplicate_mediafile.call_count, 2)
+        self.assertEqual(self.media.delete_mediafile.call_count, 2)
+        self.media.duplicate_mediafile.assert_has_calls(
+            calls=[call(1, 2), call(1, 3)], any_order=True
+        )
+        self.media.delete_mediafile.assert_has_calls(
+            calls=[call(2), call(3)], any_order=True
+        )
+
+        self.assert_model_not_exists("motion/13")
+        self.assert_model_exists("meeting/4")
+        self.assert_model_not_exists("mediafile/2")
+        self.assert_model_not_exists("meeting_mediafile/12")
+        self.assert_model_exists("meeting/12")
+        self.assert_model_not_exists("mediafile/3")
+        self.assert_model_not_exists("meeting_mediafile/13")
+
+    def test_forward_with_attachments_mediafile_duplicate_fails(self) -> None:
+        """
+        Ensure that:
+        media service delete is not called
+        if the duplication in the media service fails.
+        (not necessary since the duplicationn failed :D)
+        """
+        self.set_test_models()
+        # Mediafile Id spelling 'error' causes the mock to raise an exception on duplicate
+        self.create_mediafile(32202, 1)
+        self.create_meeting_mediafile(
+            base=11, mediafile_id=32202, meeting_id=1, motion_ids=[12]
+        )
+        response = self.request(
+            "motion.create_forwarded",
+            {
+                "title": "Mot 1",
+                "meeting_id": 4,
+                "origin_id": 12,
+                "text": "test",
+                "with_attachments": True,
+            },
+        )
+        self.assert_status_code(response, 400)
+        assert response.json["message"] == "Mocked error on media service duplicate"
+        self.media.duplicate_mediafile.assert_called_once_with(32202, 32203)
+        self.media.delete_mediafile.assert_not_called()
+
+        self.assert_model_not_exists("motion/13")
+        self.assert_model_not_exists("mediafile/32203")
+        self.assert_model_not_exists("meeting_mediafile/12")
 
     def test_forward_with_attachments_true_orga_wide_mediafile(self) -> None:
         """

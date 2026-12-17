@@ -904,6 +904,69 @@ class MeetingClone(BaseActionTestCase):
             "meeting/2", {"logo_web_header_id": 21, "font_bold_id": 22}
         )
 
+    def test_clone_with_mediafile_fails(self) -> None:
+        self.assert_clone_mediafile_fails()
+
+    def test_clone_with_mediafile_fails_non_atomic(self) -> None:
+        self.assert_clone_mediafile_fails(atomic=False)
+
+    def assert_clone_mediafile_fails(self, atomic: bool = True) -> None:
+        self.set_test_data_with_admin()
+        self.set_models(
+            {
+                "meeting/1": {
+                    "logo_web_header_id": 10,
+                    "font_bold_id": 20,
+                },
+                "mediafile/1": {
+                    "owner_id": "meeting/1",
+                    "mimetype": "image/png",
+                    "owner_id": "meeting/1",
+                    "title": "logo (new)",
+                    "filename": "logo_2026.png",
+                },
+                "mediafile/2": {
+                    "owner_id": "meeting/1",
+                    "mimetype": "font/woff",
+                    "owner_id": "meeting/1",
+                    "title": "fancy font",
+                    "filename": "font-fancy.woff",
+                },
+                "meeting_mediafile/10": {
+                    "meeting_id": 1,
+                    "mediafile_id": 1,
+                    "is_public": True,
+                    "used_as_logo_web_header_in_meeting_id": 1,
+                },
+                "meeting_mediafile/20": {
+                    "meeting_id": 1,
+                    "mediafile_id": 2,
+                    "is_public": True,
+                    "used_as_font_bold_in_meeting_id": 1,
+                },
+            }
+        )
+        self.media.duplicate_mediafile = MagicMock()
+        self.media.delete_mediafile = MagicMock()
+        response = self.request(
+            "meeting.clone",
+            {"meeting_id": 1, "time_zone": "Mars/Vastitas_Borealis"},
+            atomic=atomic,
+        )
+
+        self.assert_status_code(response, 400)
+        self.assertEqual(self.media.duplicate_mediafile.call_count, 2)
+        self.assertEqual(self.media.delete_mediafile.call_count, 2)
+        self.media.duplicate_mediafile.assert_has_calls(
+            calls=[call(1, 3), call(2, 4)], any_order=True
+        )
+        self.media.delete_mediafile.assert_has_calls(
+            calls=[call(3), call(4)], any_order=True
+        )
+        self.assert_model_not_exists("meeting_mediafile/21")
+        self.assert_model_not_exists("meeting_mediafile/22")
+        self.assert_model_not_exists("meeting/2")
+
     def test_clone_with_meeting_mediafile_hierarchy(self) -> None:
         self.set_test_data_with_admin()
         self.create_mediafile(1, 1, is_directory=True)
