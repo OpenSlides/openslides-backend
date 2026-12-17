@@ -445,7 +445,7 @@ def monkeypatch_get_new_os_conn() -> Iterator[None]:
     """
     module = import_module("openslides_backend.action.action_handler")
     module.get_new_os_conn_original = module.get_new_os_conn  # type: ignore [attr-defined]
-    module.get_new_os_conn = counting_get_new_os_conn  # type: ignore [attr-defined]
+    module.get_new_os_conn = action_handler_get_new_os_conn  # type: ignore [attr-defined]
     try:
         yield
     finally:
@@ -453,7 +453,7 @@ def monkeypatch_get_new_os_conn() -> Iterator[None]:
         delattr(module, "get_new_os_conn_original")
 
 
-def counting_get_new_os_conn() -> ConnectionContext:  # type: ignore [attr-defined]
+def action_handler_get_new_os_conn() -> ConnectionContext:  # type: ignore [attr-defined]
     """
     Wraps the __exit__ of the ConnectionContext to stall the thread into an action worker write and raise a DeadlockDetected exception.
     """
