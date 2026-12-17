@@ -199,6 +199,8 @@ class MediafileUploadAction(MediafileCreateMixin, CreateAction):
                 try:
                     self.media.delete_mediafile(id_)
                 except Exception as e:
-                    self.logger.error(f"Cleanup after failed {self.name} resulted in error for (and likely non-deletion of) mediafile {id_}: {str(e)}")
+                    self.logger.error(
+                        f"Cleanup after failed {self.name} resulted in error for (and likely non-deletion of) mediafile {id_}: {str(e)}"
+                    )
 
         return on_failure

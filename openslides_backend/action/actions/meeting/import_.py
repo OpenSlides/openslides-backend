@@ -878,6 +878,8 @@ class MeetingImport(
                 try:
                     self.media.delete_mediafile(mediafile_id)
                 except Exception as e:
-                    self.logger.error(f"Cleanup after failed {self.name} resulted in error for (and likely non-deletion of) mediafile {mediafile_id}: {str(e)}")
+                    self.logger.error(
+                        f"Cleanup after failed {self.name} resulted in error for (and likely non-deletion of) mediafile {mediafile_id}: {str(e)}"
+                    )
 
         return on_failure
