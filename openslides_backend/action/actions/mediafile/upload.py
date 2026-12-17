@@ -196,6 +196,9 @@ class MediafileUploadAction(MediafileCreateMixin, CreateAction):
     def get_on_failure(self, action_data: ActionData) -> Callable[[], None] | None:
         def on_failure() -> None:
             for id_ in self.mediafile_ids:
-                self.media.delete_mediafile(id_)
+                try:
+                    self.media.delete_mediafile(id_)
+                except Exception as e:
+                    self.logger.error(f"Cleanup after failed {self.name} resulted in error for (and likely non-deletion of) mediafile {id_}: {str(e)}")
 
         return on_failure
