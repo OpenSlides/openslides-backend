@@ -1,9 +1,7 @@
-import inspect
 from collections.abc import Iterator
 from contextlib import contextmanager
 from decimal import Decimal
 from importlib import import_module
-from time import sleep
 from typing import Any
 from unittest.mock import Mock, patch
 
@@ -439,16 +437,11 @@ class PollStopActionTest(PollTestMixin, BasePollTestCase):
         self.base_no_success("2")
 
 
-handle_request_calls = 0
-
-
 @contextmanager
 def monkeypatch_get_new_os_conn() -> Iterator[None]:
     """
     Patches get_new_os_conn to further patch the ConnectionContext.
     """
-    global handle_request_calls
-    handle_request_calls = 0
     module = import_module("openslides_backend.action.action_handler")
     module.get_new_os_conn_original = module.get_new_os_conn  # type: ignore [attr-defined]
     module.get_new_os_conn = counting_get_new_os_conn  # type: ignore [attr-defined]
@@ -463,32 +456,18 @@ def counting_get_new_os_conn() -> ConnectionContext:  # type: ignore [attr-defin
     """
     Wraps the __exit__ of the ConnectionContext to stall the thread and raise a DeadlockDetected exception.
     """
-    global handle_request_calls
 
     def raise_exception(*args, **kwargs) -> None:  # type: ignore [no-untyped-def]
         """
         Should only be called by handle request on the first exit of the
         connection context but may be called by other functions too.
         """
-        sleep(0.2)
-        caller = inspect.stack()[1]
-        if caller.function == "handle_request":
-            ConnectionContext.original_exit(*args, **kwargs)  # type: ignore [attr-defined]
-            ConnectionContext.__exit__ = ConnectionContext.original_exit  # type: ignore [method-assign,attr-defined]
-            delattr(ConnectionContext, "original_exit")
-            raise DeadlockDetected("Nii!!")
-        else:
-            ConnectionContext.__exit__(*args, **kwargs)
+        ConnectionContext.original_exit(*args, **kwargs)  # type: ignore [attr-defined]
+        ConnectionContext.__exit__ = ConnectionContext.original_exit  # type: ignore [method-assign,attr-defined]
+        delattr(ConnectionContext, "original_exit")
+        raise DeadlockDetected("Nii!!")
 
-    nested_patch = False
-    caller = inspect.stack()[1]
-    if caller.function == "handle_request":
-        # count get_new_os_conn calls in function context
-        handle_request_calls += 1
-        if handle_request_calls in (1, 2):
-            nested_patch = True
     module = import_module("openslides_backend.action.action_handler")
-    if nested_patch:
-        ConnectionContext.original_exit = ConnectionContext.__exit__  # type: ignore [attr-defined]
-        ConnectionContext.__exit__ = raise_exception  # type: ignore[method-assign]
+    ConnectionContext.original_exit = ConnectionContext.__exit__  # type: ignore [attr-defined]
+    ConnectionContext.__exit__ = raise_exception  # type: ignore[method-assign]
     return module.get_new_os_conn_original()  # type: ignore[method-assign]
