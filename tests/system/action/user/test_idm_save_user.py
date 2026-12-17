@@ -811,7 +811,7 @@ class UserAddToGroup(UserBaseSamlAccount):
         )
         self.assert_status_code(response, 200)
         self.assert_model_exists(
-            "meeting_user/1", {"group_ids": [4], "structure_level_ids": None}
+            "meeting_user/1", {"group_ids": [4], "structure_level_ids": []}
         )
         self.assert_model_not_exists("meeting_user/2")
         self.assert_any_debug_call("No groups found in idm matching.")
@@ -883,7 +883,7 @@ class UserAddToGroup(UserBaseSamlAccount):
                 "email": "holzi@holz.de",
                 "meeting_user_ids": [1, 2],
                 "meeting_ids": [1, 4],
-                "is_present_in_meeting_ids": None,
+                "is_present_in_meeting_ids": [],
             },
         )
         self.assert_model_exists(
