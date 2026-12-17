@@ -79,7 +79,7 @@ def test_simple(db_connection: Connection) -> None:
                 "idm_identity_key": None,
                 "idm_organization_management_key": None,
                 "idm_committee_management_key": None,
-                "idm_mapper_ids": None,
+                "idm_mapper_ids": [],
             },
         },
         "theme": {
