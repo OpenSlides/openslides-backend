@@ -13,11 +13,11 @@ from tests.system.migrations.base_migration_test import BaseMigrationTestCase
 from .test_0102_consultation_sequence_setting import get_meeting_data
 
 
-class TestMigration104(BaseMigrationTestCase):
+class TestMigration105(BaseMigrationTestCase):
 
-    migration_number = 104
+    migration_number = 105
 
-    def test_0104(self) -> None:
+    def test_0105(self) -> None:
         fields = ["id", "data", "mimetype"]
         model_data = {
             1: {
