@@ -1,9 +1,3 @@
--- Pending trigger events may prevent cleanup statements from executing, causing the migration to fail.
--- If this happens, uncomment the statements below for the affected tables to force the corresponding
--- deferred constraints to be checked immediately.
--- The exact set of constraints to check depends on which column values are modified in data_manipulation.
--- Not all constraint groups necessarily have pending events or need to be executed at this stage.
-
 SET CONSTRAINTS
     fk_poll_t_config_id_poll_config_approval_id_poll_config_f74c82e,
     fk_poll_t_config_id_poll_config_rating_approval_id_poll_6ff58a7,
