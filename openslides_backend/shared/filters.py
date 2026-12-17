@@ -8,6 +8,10 @@ from psycopg import sql
 from openslides_backend.shared.exceptions import BadCodingException, InvalidFormat
 from openslides_backend.shared.patterns import FIELD_PATTERN, Field
 
+FilterData = dict[str, Any]
+FilterLiteral = Literal["=", "!=", "<", ">", ">=", "<=", "~=", "%=", "in", "has"]
+SqlArguments = list[str | int]
+
 filter_definitions_schema = {
     "filter": {
         "anyOf": [
@@ -24,7 +28,7 @@ filter_definitions_schema = {
             "value": {},
             "operator": {
                 "type": "string",
-                "enum": ["=", "!=", "<", ">", ">=", "<=", "~=", "%=", "in", "has"],
+                "enum": FilterLiteral,
             },
         },
         "required": ["field", "value", "operator"],
@@ -55,11 +59,6 @@ filter_definitions_schema = {
         "required": ["or_filter"],
     },
 }
-
-
-FilterData = dict[str, Any]
-FilterLiteral = Literal["=", "!=", "<", ">", ">=", "<=", "~=", "%=", "in", "has"]
-SqlArguments = list[str | int]
 
 
 class _FilterBase(ABC):

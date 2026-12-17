@@ -25,7 +25,7 @@ COLLECTION_MAX_LEN = 32
 FQID_MAX_LEN = 48  # collection + id
 COLLECTIONFIELD_MAX_LEN = 239  # collection + field
 
-SqlArgumentsExtended = tuple[list[Id]] | SqlArguments
+SqlArgumentsExtended = tuple[list[Id] | list[str]] | SqlArguments
 
 
 class Database(Protocol):
