@@ -168,6 +168,7 @@ standard_responses: dict[str, dict[int, dict[str, Any]]] = {
             "parent_id": None,
             "receive_forwardings_from_committee_ids": [],
             "user_ids": [],
+            "identity_key": None,
             "organization_id": 1,
         },
         2: {
@@ -188,6 +189,7 @@ standard_responses: dict[str, dict[int, dict[str, Any]]] = {
             "parent_id": None,
             "receive_forwardings_from_committee_ids": [],
             "user_ids": [],
+            "identity_key": None,
         },
     },
 }
