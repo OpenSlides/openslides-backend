@@ -454,19 +454,16 @@ def monkeypatch_get_new_os_conn() -> Iterator[None]:
 
 def counting_get_new_os_conn() -> ConnectionContext:  # type: ignore [attr-defined]
     """
-    Wraps the __exit__ of the ConnectionContext to stall the thread and raise a DeadlockDetected exception.
+    Wraps the __exit__ of the ConnectionContext to stall the thread into an action worker write and raise a DeadlockDetected exception.
     """
 
     def raise_exception(*args, **kwargs) -> None:  # type: ignore [no-untyped-def]
-        """
-        Should only be called by handle request on the first exit of the
-        connection context but may be called by other functions too.
-        """
         ConnectionContext.original_exit(*args, **kwargs)  # type: ignore [attr-defined]
         ConnectionContext.__exit__ = ConnectionContext.original_exit  # type: ignore [method-assign,attr-defined]
         delattr(ConnectionContext, "original_exit")
         raise DeadlockDetected("Nii!!")
 
+    sleep(0.2)
     module = import_module("openslides_backend.action.action_handler")
     ConnectionContext.original_exit = ConnectionContext.__exit__  # type: ignore [attr-defined]
     ConnectionContext.__exit__ = raise_exception  # type: ignore[method-assign]
