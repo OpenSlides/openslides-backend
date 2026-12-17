@@ -192,8 +192,8 @@ def get_users_data_for_meeting(
     )
 
 
-class TestMigration104(BaseMigrationTestCase):
-    migration_number = 104
+class TestMigration105(BaseMigrationTestCase):
+    migration_number = 105
 
     def setUp(self) -> None:
         super().setUp()
@@ -2407,7 +2407,7 @@ class TestMigration104(BaseMigrationTestCase):
 
         expected_errors = (
             "openslides_backend.migrations.exceptions.MigrationException: "
-            "Data integrity check for migration 0104_new_vote_service failed.\n"
+            "Data integrity check for migration 0105_new_vote_service failed.\n"
             "Some entries contain forbidden values and can not be migrated:\n\n"
             "Invalid values in poll/state for ids: [1, 2].\n"
             "Value must be one of: ['created', 'finished', 'published'].\n"
@@ -2487,11 +2487,11 @@ class TestMigration104(BaseMigrationTestCase):
         result = self.run_pre_checks(self.create_migration_manager_with_logger())
         assert result == {
             "status": MigrationState.MIGRATION_REQUIRED,
-            "output": "Pre check for migration 0104_new_vote_service finished successfully.\n",
+            "output": "Pre check for migration 0105_new_vote_service finished successfully.\n",
         }
         self.assertEqual(self.get_migration_state(), MigrationState.MIGRATION_REQUIRED)
         self.logger.info.assert_called_with(
-            "Pre check for migration 0104_new_vote_service finished successfully."
+            "Pre check for migration 0105_new_vote_service finished successfully."
         )
         assert not any(
             ["failed" in str(mock_call) for mock_call in self.logger.mock_calls]
@@ -2520,11 +2520,11 @@ class TestMigration104(BaseMigrationTestCase):
         }
         self.assertEqual(self.get_migration_state(), MigrationState.MIGRATION_REQUIRED)
         self.logger.info.assert_called_with(
-            f"Data integrity check for migration 0104_new_vote_service failed.\n{expected_error}"
+            f"Data integrity check for migration 0105_new_vote_service failed.\n{expected_error}"
         )
         self.assertNotIn(
             call(
-                "Pre check for migration 0104_new_vote_service finished successfully."
+                "Pre check for migration 0105_new_vote_service finished successfully."
             ),
             self.logger.mock_calls,
         )
