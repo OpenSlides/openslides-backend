@@ -1,6 +1,6 @@
 from typing import Any
 
-from psycopg import Connection, rows, sql
+from psycopg import sql
 from psycopg.errors import (
     DatabaseError,
     InterfaceError,
@@ -12,6 +12,7 @@ from psycopg.errors import (
 )
 
 from openslides_backend.services.postgresql.db_connection_handling import (
+    ConnectionContext,
     retry_on_db_failure,
 )
 from openslides_backend.shared.exceptions import (
@@ -34,7 +35,7 @@ from .query_helper import SqlQueryHelper
 class DatabaseReader(SqlQueryHelper):
 
     def __init__(
-        self, connection: Connection[rows.DictRow], logging: LoggingModule, env: Env
+        self, connection: ConnectionContext, logging: LoggingModule, env: Env
     ) -> None:
         self.env = env
         self.logger = logging.getLogger(__name__)

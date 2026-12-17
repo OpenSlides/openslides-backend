@@ -81,7 +81,7 @@ def test_success_actions(action_handler: ActionHandler) -> None:
     assert response["results"] == [[], []]
 
 
-def test_success_actions_atomic(action_handler: ActionHandler) -> None:
+def test_success_actions_separately(action_handler: ActionHandler) -> None:
     payload: Payload = [
         {"action": "success_action", "data": [{}, {}]},
         {"action": "success_action", "data": [{}, {}]},
@@ -101,14 +101,15 @@ def test_success_actions_with_result(action_handler: ActionHandler) -> None:
     assert response["results"] == [[], [{"id": 1}, {"id": 42}]]
 
 
-def test_success_actions_with_result_atomic(action_handler: ActionHandler) -> None:
+def test_success_actions_with_result_separately(action_handler: ActionHandler) -> None:
     payload: Payload = [
         {"action": "success_action", "data": [{}, {}]},
         {"action": "action_with_result", "data": [{}, {}]},
     ]
     response = action_handler.handle_request(payload, 0, False)
     assert response["success"] is True
-    assert response["results"] == [[], [{"id": 1}, {"id": 42}]]
+    # Nonempty output is duplicated since both dictionaries are a data element and are executed separately now.
+    assert response["results"] == [[], [{"id": 1}, {"id": 42}, {"id": 1}, {"id": 42}]]
 
 
 def test_with_error(action_handler: ActionHandler) -> None:
@@ -122,7 +123,7 @@ def test_with_error(action_handler: ActionHandler) -> None:
     assert getattr(e.value, "action_data_error_index", None) is None
 
 
-def test_with_error_atomic(action_handler: ActionHandler) -> None:
+def test_with_error_separately(action_handler: ActionHandler) -> None:
     payload: Payload = [
         {"action": "success_action", "data": [{}, {}]},
         {"action": "error_action", "data": [{}, {}]},
@@ -131,6 +132,7 @@ def test_with_error_atomic(action_handler: ActionHandler) -> None:
     assert response["success"] is True
     assert response["results"] == [
         [],
+        {"success": False, "message": "", "message_args": {}},
         {"success": False, "message": "", "message_args": {}},
     ]
 
@@ -146,7 +148,7 @@ def test_with_error_with_index(action_handler: ActionHandler) -> None:
     assert e.value.action_data_error_index == 2
 
 
-def test_with_error_with_index_atomic(action_handler: ActionHandler) -> None:
+def test_with_error_with_index_separately(action_handler: ActionHandler) -> None:
     payload: Payload = [
         {"action": "success_action", "data": [{}, {}]},
         {"action": "error_action_with_index", "data": [{}, {}]},
@@ -155,6 +157,12 @@ def test_with_error_with_index_atomic(action_handler: ActionHandler) -> None:
     assert response["success"] is True
     assert response["results"] == [
         [],
+        {
+            "success": False,
+            "message": "",
+            "message_args": {},
+            "action_data_error_index": 2,
+        },
         {
             "success": False,
             "message": "",
