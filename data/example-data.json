@@ -158,10 +158,9 @@
             "structure_level_ids": [1],
             "group_ids": [2],
             "poll_option_ids": [1, 8],
-            "acting_ballot_ids": [1],
-            "represented_ballot_ids": [1],
-            "poll_entitled_user_ids": [1],
-            "poll_delegated_entitled_user_ids": [1]
+            "acting_ballot_ids": [1, 3],
+            "represented_ballot_ids": [1, 3],
+            "poll_entitled_user_ids": [1]
         },
         "2": {
             "id": 2,
@@ -175,7 +174,10 @@
             "assignment_candidate_ids": [3, 5],
             "poll_option_ids": [9],
             "structure_level_ids": [2],
-            "group_ids": [5]
+            "group_ids": [5],
+            "acting_ballot_ids": [2, 4],
+            "represented_ballot_ids": [2, 4],
+            "poll_entitled_user_ids": [2]
         },
         "3": {
             "id": 3,
@@ -190,7 +192,10 @@
             "assignment_candidate_ids": [2, 4],
             "poll_option_ids": [2, 10],
             "structure_level_ids": [3],
-            "group_ids": [5]
+            "group_ids": [5],
+            "acting_ballot_ids": [5],
+            "represented_ballot_ids": [5],
+            "poll_entitled_user_ids": [3]
         }
     },
     "motion_supporter": {
@@ -686,7 +691,7 @@
                 2
             ],
             "poll_ids": [
-                5, 6
+                3, 5, 6
             ],
             "meeting_id": 1,
             "used_in_meeting_poll_setting_ids": [1, 2]
@@ -783,6 +788,11 @@
             "write_chat_group_ids": [
                 1,
                 2
+            ],
+            "poll_ids": [
+                3,
+                5,
+                6
             ],
             "meeting_id": 1
         }
@@ -1922,34 +1932,31 @@
             "config_id": "poll_config_approval/1",
             "visibility": "manually",
             "state": "finished",
-            "anonymized": true,
-            "live_voting_enabled": false,
             "published": true,
+            "anonymized": false,
+            "live_voting_enabled": false,
             "allow_empty": false,
             "allow_invalid": false,
             "allow_vote_split": false,
             "content_object_id": "motion/1",
-            "ballot_ids": [
-                1,
-                2,
-                3
-            ],
+            "result": "{\"yes\":\"5\",\"no\":\"2\",\"total_ballots\":7}",
             "meeting_id": 1
         },
         "2": {
             "id": 2,
             "title": "2",
-            "config_id": "poll_config_approval/2",
+            "config_id": "poll_config_selection/2",
             "visibility": "manually",
-            "option_ids": [1, 2],
             "state": "finished",
-            "anonymized": true,
-            "live_voting_enabled": false,
             "published": true,
+            "anonymized": false,
+            "live_voting_enabled": false,
             "allow_empty": false,
             "allow_invalid": false,
             "allow_vote_split": false,
             "content_object_id": "assignment/1",
+            "option_ids": [1, 2],
+            "result": "{\"meeting_user/1\":\"4\",\"meeting_user/3\":\"2\",\"total_ballots\":6}",
             "meeting_id": 1
         },
         "3": {
@@ -1957,18 +1964,18 @@
             "title": "3",
             "config_id": "poll_config_selection/1",
             "visibility": "open",
-            "option_ids": [3, 4, 5],
             "state": "started",
+            "published": false,
             "anonymized": false,
             "live_voting_enabled": false,
-            "published": false,
             "allow_empty": false,
             "allow_invalid": false,
             "allow_vote_split": false,
             "content_object_id": "motion/1",
-            "ballot_ids": [9],
-            "ballot_user_ids": [1],
-            "entitled_user_ids": [1, 2],
+            "option_ids": [3, 4, 5],
+            "entitled_group_ids": [2, 5],
+            "ballot_ids": [9, 10],
+            "ballot_user_ids": [1, 2],
             "meeting_id": 1
         },
         "4": {
@@ -1976,55 +1983,52 @@
             "title": "4",
             "config_id": "poll_config_rating_score/1",
             "visibility": "secret",
-            "option_ids": [6, 7],
             "state": "created",
+            "published": false,
             "anonymized": false,
             "live_voting_enabled": false,
-            "published": false,
             "allow_empty": true,
             "allow_invalid": false,
             "allow_vote_split": false,
             "content_object_id": "topic/1",
+            "option_ids": [6, 7],
             "meeting_id": 1
         },
         "5": {
             "id": 5,
             "title": "5",
             "config_id": "poll_config_rating_approval/1",
-            "visibility": "manually",
-            "option_ids": [8, 9, 10],
+            "visibility": "open",
             "state": "finished",
-            "anonymized": false,
+            "published": true,
+            "anonymized": true,
             "live_voting_enabled": false,
-            "published": false,
-            "allow_empty": true,
+            "allow_empty": false,
             "allow_invalid": false,
             "allow_vote_split": false,
             "content_object_id": "assignment/1",
-            "ballot_ids": [
-                4,
-                5,
-                6,
-                7,
-                8
-            ],
-            "entitled_group_ids": [2],
+            "option_ids": [8, 9, 10],
+            "entitled_group_ids": [2, 5],
+            "ballot_ids": [4, 5, 6],
+            "ballot_user_ids": [3, 4, 5],
+            "entitled_user_ids": [1, 2, 3],
+            "result": "{\"10\":{\"abstain\":\"1\",\"no\":\"1\",\"yes\":\"1\"},\"8\":{\"no\":\"1\",\"yes\":\"2\"},\"9\":{\"no\":\"1\",\"yes\":\"2\"},\"entitled_users\":3,\"entitled_users_present\":3,\"total_ballots\":3}",
             "meeting_id": 1
         },
         "6": {
             "id": 6,
             "title": "6",
-            "config_id": "poll_config_stv_scottish/1",
-            "visibility": "secret",
+            "config_id": "poll_config_approval/2",
+            "visibility": "named",
             "state": "created",
+            "published": false,
             "anonymized": false,
             "live_voting_enabled": false,
-            "published": false,
-            "allow_empty": true,
+            "allow_empty": false,
             "allow_invalid": false,
-            "allow_vote_split": true,
+            "allow_vote_split": false,
             "content_object_id": "assignment/1",
-            "entitled_group_ids": [2],
+            "entitled_group_ids": [2, 5],
             "meeting_id": 1
         }
     },
@@ -2038,7 +2042,7 @@
         },
         "2": {
             "id": 2,
-            "poll_id": 2,
+            "poll_id": 6,
             "allow_abstain": true,
             "onehundred_percent_base": "valid",
             "required_majority": "absolute_majority"
@@ -2049,6 +2053,16 @@
             "id": 1,
             "poll_id": 3,
             "max_options_amount": 2,
+            "min_options_amount": 1,
+            "allow_nota": true,
+            "strike_out": false,
+            "onehundred_percent_base": "valid",
+            "required_majority": "no_majority"
+        },
+        "2": {
+            "id": 2,
+            "poll_id": 2,
+            "max_options_amount": 1,
             "min_options_amount": 1,
             "allow_nota": true,
             "strike_out": false,
@@ -2080,13 +2094,6 @@
             "required_majority": "two_third_majority"
         }
     },
-    "poll_config_stv_scottish": {
-        "1": {
-            "id": 1,
-            "poll_id": 6,
-            "posts": 4
-        }
-    },
     "poll_option": {
         "1": {
             "id": 1,
@@ -2102,111 +2109,92 @@
         },
         "3": {
             "id": 3,
+            "weight": 1,
             "poll_id": 3,
             "text": "Option 3"
         },
         "4": {
             "id": 4,
+            "weight": 2,
             "poll_id": 3,
             "text": "Option 4"
         },
         "5": {
             "id": 5,
+            "weight": 3,
             "poll_id": 3,
             "text": "Option 5"
         },
         "6": {
             "id": 6,
+            "weight": 1,
             "poll_id": 4,
             "text": "option 6"
         },
         "7": {
             "id": 7,
+            "weight": 2,
             "poll_id": 4,
             "text": "option 7"
         },
         "8": {
             "id": 8,
+            "weight": 1,
             "poll_id": 5,
             "content_object_id": "meeting_user/1"
         },
         "9": {
             "id": 9,
+            "weight": 2,
             "poll_id": 5,
             "content_object_id": "meeting_user/2"
         },
         "10": {
             "id": 10,
+            "weight": 3,
             "poll_id": 5,
             "content_object_id": "meeting_user/3"
         }
     },
     "poll_ballot": {
-        "1": {
-            "id": 1,
-            "weight": "2.000000",
-            "value": "yes",
-            "split": false,
-            "poll_id": 1
-        },
-        "2": {
-            "id": 2,
-            "weight": "4.000000",
-            "value": "no",
-            "split": false,
-            "poll_id": 1
-        },
-        "3": {
-            "id": 3,
-            "weight": "1.000000",
-            "value": "abstain",
-            "split": false,
-            "poll_id": 1
-        },
         "4": {
             "id": 4,
-            "value": "{\"1\":\"yes\",\"2\":\"abstain\",\"3\":\"yes\"}",
-            "weight": "3.000000",
+            "value": "{\"8\":\"yes\",\"9\":\"no\",\"10\":\"abstain\"}",
+            "weight": "1.000000",
             "split": false,
             "poll_id": 5
         },
         "5": {
             "id": 5,
-            "value": "{\"1\":\"no\",\"2\":\"yes\",\"3\":\"yes\"}",
-            "weight": "7.000000",
+            "value": "{\"8\":\"yes\",\"9\":\"yes\",\"10\":\"no\"}",
+            "weight": "1.000000",
             "split": false,
             "poll_id": 5
         },
         "6": {
             "id": 6,
-            "value": "{\"1\":\"yes\",\"2\":\"no\",\"3\":\"no\"}",
-            "weight": "2.000000",
-            "split": false,
-            "poll_id": 5
-        },
-        "7": {
-            "id": 7,
-            "value": "{\"1\":\"no\",\"2\":\"no\",\"3\":\"yes\"}",
-            "weight": "2.000000",
-            "split": false,
-            "poll_id": 5
-        },
-        "8": {
-            "id": 8,
-            "value": "{\"1\":\"abstain\",\"2\":\"yes\",\"3\":\"abstain\"}",
+            "value": "{\"8\":\"no\",\"9\":\"yes\",\"10\":\"yes\"}",
             "weight": "1.000000",
             "split": false,
             "poll_id": 5
         },
         "9": {
             "id": 9,
-            "value": "1",
+            "value": "[3]",
             "weight": "1.000000",
             "split": false,
             "poll_id": 3,
             "poll_ballot_user_id": 1
+        },
+        "10": {
+            "id": 10,
+            "value": "[4,5]",
+            "weight": "1.000000",
+            "split": false,
+            "poll_id": 3,
+            "poll_ballot_user_id": 2
         }
-      },
+    },
     "poll_ballot_user": {
         "1": {
             "id": 1,
@@ -2214,22 +2202,51 @@
             "represented_meeting_user_id": 1,
             "poll_id": 3,
             "poll_ballot_id": 9
+        },
+        "2": {
+            "id": 2,
+            "acting_meeting_user_id": 2,
+            "represented_meeting_user_id": 2,
+            "poll_id": 3,
+            "poll_ballot_id": 10
+        },
+        "3": {
+            "id": 3,
+            "acting_meeting_user_id": 1,
+            "represented_meeting_user_id": 1,
+            "poll_id": 5
+        },
+        "4": {
+            "id": 4,
+            "acting_meeting_user_id": 2,
+            "represented_meeting_user_id": 2,
+            "poll_id": 5
+        },
+        "5": {
+            "id": 5,
+            "acting_meeting_user_id": 3,
+            "represented_meeting_user_id": 3,
+            "poll_id": 5
         }
-      },
+    },
     "poll_entitled_user": {
         "1": {
             "id": 1,
-            "poll_id": 3,
+            "poll_id": 5,
             "meeting_user_id": 1,
-            "delegated_meeting_user_id": 1,
             "present": true
         },
         "2": {
             "id": 2,
-            "poll_id": 3,
-            "meeting_user_id": null,
-            "delegated_meeting_user_id": null,
-            "present": false
+            "poll_id": 5,
+            "meeting_user_id": 2,
+            "present": true
+        },
+        "3": {
+            "id": 3,
+            "poll_id": 5,
+            "meeting_user_id": 3,
+            "present": true
         }
     },
     "assignment": {
