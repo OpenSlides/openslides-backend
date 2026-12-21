@@ -49,16 +49,19 @@ class GroupDeleteAction(DeleteAction):
         ):
             raise ActionException("You cannot delete a group with users.")
         if poll_ids := group.get("poll_ids", []):
-            running_polls = self.datastore.filter(
-                "poll",
-                And(
-                    FilterOperator("state", "=", Poll.STATE_STARTED),
-                    FilterOperator("id", "in", poll_ids),
-                ),
-                ["id"],
-            )
-            if running_polls:
-                raise ActionException("You cannot delete a group with a running poll.")
+            if not self.is_meeting_to_be_deleted(group["meeting_id"]):
+                running_polls = self.datastore.filter(
+                    "poll",
+                    And(
+                        FilterOperator("state", "=", Poll.STATE_STARTED),
+                        FilterOperator("id", "in", poll_ids),
+                    ),
+                    ["id"],
+                )
+                if running_polls:
+                    raise ActionException(
+                        "You cannot delete a group with a running poll."
+                    )
         self.meeting_mediafile_ids: list[int] = list(
             set(group.get("meeting_mediafile_access_group_ids", []))
             | set(group.get("meeting_mediafile_inherited_access_group_ids", []))
