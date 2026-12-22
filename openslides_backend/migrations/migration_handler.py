@@ -15,6 +15,7 @@ from openslides_backend.services.postgresql.utils import (
     deactivate_notify_triggers,
 )
 
+from ..migrations.base import MigrationCursor
 from ..migrations.exceptions import InvalidMigrationCommand, MigrationException
 from ..shared.handlers.base_handler import BaseHandler
 from ..shared.interfaces.env import Env
@@ -27,6 +28,7 @@ class MigrationHandler(BaseHandler):
     def __init__(
         self,
         curs: Cursor[DictRow],
+        hook_cursor: MigrationCursor,
         env: Env,
         services: Services,
         logging: LoggingModule,
@@ -34,6 +36,7 @@ class MigrationHandler(BaseHandler):
     ) -> None:
         super().__init__(env, services, logging)
         self.migration_cursor = curs
+        self.hook_cursor = hook_cursor
         self.ver_conn = version_connection
         with version_connection.cursor() as ver_curs:
             database_m_idx = MigrationHelper.get_database_migration_index(ver_curs)
@@ -100,12 +103,12 @@ class MigrationHandler(BaseHandler):
                 mig_class = MigrationHelper.get_migration_class(package_name)
                 self.logger.info("Executing migration: " + package_name)
 
-                stash = mig_class.data_preparation(self.migration_cursor)
+                stash = mig_class.data_preparation(self.hook_cursor)
                 self.apply_schema_diff(index)
                 # Execute user defined functions or super classes noop.
-                mig_class.data_definition(self.migration_cursor)
-                mig_class.data_manipulation(self.migration_cursor, stash)
-                mig_class.cleanup(self.migration_cursor)
+                mig_class.data_definition(self.hook_cursor)
+                mig_class.data_manipulation(self.hook_cursor, stash)
+                mig_class.cleanup(self.hook_cursor)
 
                 with self.ver_conn.cursor() as ver_curs:
                     MigrationHelper.set_database_migration_info(
@@ -158,9 +161,7 @@ class MigrationHandler(BaseHandler):
                         mig_class = MigrationHelper.get_migration_class(package_name)
                         mig_name = package_name[4:]
                         self.logger.info("Pre check: " + mig_name + " ...")
-                        if errors := mig_class.check_prerequisites(
-                            self.migration_cursor
-                        ):
+                        if errors := mig_class.check_prerequisites(self.hook_cursor):
                             if minimum_required_index:
                                 MigrationHelper.set_database_migration_info(
                                     ver_cursor,

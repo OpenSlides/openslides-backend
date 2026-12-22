@@ -6,11 +6,8 @@ from math import ceil
 from typing import Any, cast
 from zoneinfo import ZoneInfo
 
-from psycopg import Cursor
-from psycopg.rows import DictRow
-
 from meta.dev.src.helper_get_names import HelperGetNames  # type: ignore # noqa
-from openslides_backend.migrations.base import BaseMigration
+from openslides_backend.migrations.base import BaseMigration, MigrationCursor
 from openslides_backend.migrations.migration_helper import OLD_TABLES, MigrationHelper
 from openslides_backend.models.fields import (
     DecimalField,
@@ -36,7 +33,7 @@ class Sql_helper:
 
     offset: int = 0
     LIMIT: int = 100
-    cursor: Cursor[DictRow]
+    cursor: MigrationCursor
 
     @staticmethod
     def get_row_count() -> int:
@@ -227,7 +224,7 @@ class Migration(BaseMigration):
     ]
 
     @staticmethod
-    def check_prerequisites(curs: Cursor[DictRow]) -> str:
+    def check_prerequisites(curs: MigrationCursor) -> str:
         errors = ""
         MigrationHelper.write_line(
             "This is migration 100, part of the OpenSlides 4.3.0 release."
@@ -275,7 +272,7 @@ class Migration(BaseMigration):
         return ""
 
     @staticmethod
-    def data_manipulation(curs: Cursor[DictRow], stash: dict[str, Any] | None) -> None:
+    def data_manipulation(curs: MigrationCursor, stash: dict[str, Any] | None) -> None:
         """
         Purpose:
             Iterates over chunks of the DB table models and writes the data into the respective DB tables
@@ -366,7 +363,7 @@ class Migration(BaseMigration):
             curs.execute(command, values)
 
     @staticmethod
-    def cleanup(curs: Cursor[DictRow]) -> None:
+    def cleanup(curs: MigrationCursor) -> None:
         """
         Purpose:
             Deletes the old tables

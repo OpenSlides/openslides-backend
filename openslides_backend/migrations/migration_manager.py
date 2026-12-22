@@ -6,6 +6,7 @@ from typing import Any
 from psycopg import Cursor, IsolationLevel, sql
 from psycopg.rows import DictRow
 
+from openslides_backend.migrations.base import MigrationCursor
 from openslides_backend.migrations.exceptions import (
     MigrationException,
     MigrationSetupException,
@@ -236,7 +237,12 @@ class MigrationManager:
                 with get_new_os_conn() as conn:
                     with conn.cursor() as curs:
                         self.handler = MigrationHandler(
-                            curs, self.env, self.services, self.logging, version_conn
+                            curs,
+                            MigrationCursor(curs),
+                            self.env,
+                            self.services,
+                            self.logging,
+                            version_conn,
                         )
                         return self.handler.execute_command(command)
         except MigrationSetupException as e:

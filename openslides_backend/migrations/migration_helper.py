@@ -10,6 +10,7 @@ from psycopg import Cursor, sql
 from psycopg.rows import DictRow
 from psycopg.types.json import Jsonb
 
+from openslides_backend.migrations.base import MigrationCursor
 from openslides_backend.migrations.exceptions import MigrationException
 
 from ..shared.exceptions import ActionException
@@ -451,7 +452,7 @@ class MigrationHelper:
 
     @staticmethod
     def copy_table(
-        curs: Cursor[DictRow], table_name: str, target_table_name: str
+        curs: Cursor[DictRow] | MigrationCursor, table_name: str, target_table_name: str
     ) -> None:
         """
         Copies the table with its definition and rows. Does not copy triggers and foreign key constraints.

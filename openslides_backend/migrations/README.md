@@ -5,15 +5,17 @@ For each migration individually first the sql schema diff is applied and then th
 The migrations will operate directly on top of the tables but will roll back to the previous state if an error occurs during the migrations.
 The backend actions will be blocked/interrupted if the state of the version table isn't overall finalized.
 
-The migration connection is committed once before the migration process starts and after all migrations were successful. It shouldn't be committed by the user‑defined functions, as this will write the current state to the tables resulting in a rollback if constraints aren't met or worse be irreversable.
-The migration state for each individual migration is stored along with its number on a different connection/transaction. Thus not experiencing any rollbacks. This enables us to look at the table `version` and see which migrations ran succesfully until a migration failed.
+All pending migrations run in one transaction. The framework commits once after all migrations succeed and before updating sequences. If a hook fails, the entire transaction rolls back.
+The framework records each migration's state in the `version` table on a separate connection so the failure remains visible after rollback.
 
 The migrations themselves are stored in a subfolder to the `migrations` folder. Each must start with `mig_` and a four‑digit number. The migration itself should be called `migration.py` and define a class like this.
 ```
 class Migration(BaseMigration):  # use MigrationHelper.write_line at any point to write helpful information about the migration process to the stats commands output.
     ORIGIN_COLLECTIONS = []  # collections to be migrated. Used to generate the `replace_tables` in the `version` table.
 ```
-This can include certain functions that can be found by the loader. A psycopg cursor object will be passed as a function parameter. The schema alterations should be stored next to it as `schema_diff.sql` which can automatically be generated with the make target `generate-migration-diff`. See the documentation within the executed python script. Other artefacts solely for the use of this migration should also be stored in this folder.
+Each hook receives a `MigrationCursor` with `execute()`, `fetchone()`, `fetchall()` and row iteration. It does not expose the underlying connection. Leave transaction control to the framework, including in raw SQL.
+
+The schema alterations should be stored next to it as `schema_diff.sql` which can automatically be generated with the make target `generate-migration-diff`. See the documentation within the executed python script. Other artefacts solely for the use of this migration should also be stored in this folder.
 
 Possible functions in the migration class are optional and defined as follows:
  * check_prerequisites: should check all necessities that need to be set before a migration can complete successfully

@@ -10,6 +10,7 @@ from zoneinfo import ZoneInfo
 
 from openslides_backend.http.application import OpenSlidesBackendWSGIApplication
 from openslides_backend.http.views import ActionView
+from openslides_backend.migrations.base import MigrationCursor
 from openslides_backend.migrations.migration_handler import MigrationHandler
 from openslides_backend.migrations.migration_helper import (
     MIN_NON_REL_MIGRATION,
@@ -331,7 +332,12 @@ For more information, see
             with get_new_os_conn() as conn:
                 with conn.cursor() as curs:
                     handler = MigrationHandler(
-                        curs, Mock(), Mock(), self.app.logging, version_conn
+                        curs,
+                        MigrationCursor(curs),
+                        Mock(),
+                        Mock(),
+                        self.app.logging,
+                        version_conn,
                     )
                     handler.execute_command("migrate")
 

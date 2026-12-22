@@ -1,10 +1,7 @@
 from collections import defaultdict
 from typing import Any
 
-from psycopg import Cursor
-from psycopg.rows import DictRow
-
-from openslides_backend.migrations.base import BaseMigration
+from openslides_backend.migrations.base import BaseMigration, MigrationCursor
 
 from .indexes import schema_indexes
 
@@ -71,7 +68,7 @@ class Migration(BaseMigration):
     ]
 
     @staticmethod
-    def data_definition(curs: Cursor[DictRow]) -> None:
+    def data_definition(curs: MigrationCursor) -> None:
         # Fetch indexes from the database
         curs.execute(
             """

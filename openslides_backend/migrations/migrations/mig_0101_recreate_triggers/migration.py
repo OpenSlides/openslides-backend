@@ -1,7 +1,4 @@
-from psycopg import Cursor
-from psycopg.rows import DictRow
-
-from openslides_backend.migrations.base import BaseMigration
+from openslides_backend.migrations.base import BaseMigration, MigrationCursor
 
 
 class Migration(BaseMigration):
@@ -64,7 +61,7 @@ class Migration(BaseMigration):
     ]
 
     @staticmethod
-    def data_preparation(curs: Cursor[DictRow]) -> None:
+    def data_preparation(curs: MigrationCursor) -> None:
         """
         Abuses the data preparation method a bit to delete all triggers.
         """
