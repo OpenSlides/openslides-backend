@@ -47,6 +47,7 @@ class TestCommitteeJsonUpload(BaseCommitteeJsonUploadTest):
             "headers": [
                 {"property": "name", "type": "string", "is_object": True},
                 {"property": "description", "type": "string"},
+                {"property": "identity_key", "type": "string"},
                 {
                     "property": "forward_to_committees",
                     "type": "string",
@@ -1143,6 +1144,7 @@ class TestCommitteeJsonUploadForImport(BaseCommitteeJsonUploadTest):
                     {
                         "name": "test",
                         "description": "desc",
+                        "identity_key": "TRANCE",
                         "forward_to_committees": ["forward"],
                         "organization_tags": ["tag"],
                         "managers": ["admin"],
@@ -1162,6 +1164,7 @@ class TestCommitteeJsonUploadForImport(BaseCommitteeJsonUploadTest):
             "data": {
                 "name": {"info": ImportState.NEW, "value": "test"},
                 "description": "desc",
+                "identity_key": "TRANCE",
                 "forward_to_committees": [
                     {"value": "forward", "info": ImportState.DONE, "id": 1}
                 ],
@@ -1963,4 +1966,71 @@ class TestCommitteeJsonUploadForImport(BaseCommitteeJsonUploadTest):
                 "Could not identify parent: Name 'National council' found multiple times, the field will therefore be ignored.",
             ],
             "state": ImportState.DONE,
+        }
+
+    def json_upload_with_only_new_with_parents(self) -> None:
+        response = self.request(
+            "committee.json_upload",
+            {
+                "data": [
+                    {"name": "root"},
+                    {"name": "level 1", "parent": "root"},
+                    {"name": "level 2", "parent": "level 1"},
+                    {"name": "level 3", "parent": "level 2"},
+                ]
+            },
+        )
+        self.assert_status_code(response, 200)
+        assert response.json["results"][0][0]["state"] == ImportState.DONE
+        assert self.get_row(response, 0) == {
+            "data": {
+                "name": {
+                    "info": ImportState.NEW,
+                    "value": "root",
+                }
+            },
+            "messages": [],
+            "state": ImportState.NEW,
+        }
+        assert self.get_row(response, 1) == {
+            "data": {
+                "name": {
+                    "info": ImportState.NEW,
+                    "value": "level 1",
+                },
+                "parent": {
+                    "info": ImportState.NEW,
+                    "value": "root",
+                },
+            },
+            "messages": [],
+            "state": ImportState.NEW,
+        }
+        assert self.get_row(response, 2) == {
+            "data": {
+                "name": {
+                    "info": ImportState.NEW,
+                    "value": "level 2",
+                },
+                "parent": {
+                    "info": ImportState.NEW,
+                    "value": "level 1",
+                },
+            },
+            "messages": [],
+            "state": ImportState.NEW,
+        }
+        assert self.get_row(response, 3) == {
+            "data": {
+                "name": {
+                    "info": ImportState.NEW,
+                    "value": "level 3",
+                },
+                "parent": {
+                    "info": ImportState.NEW,
+                    "value": "level 2",
+                },
+            },
+            "messages": [],
+            "state": ImportState.NEW,
         }

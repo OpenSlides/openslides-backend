@@ -1,0 +1,2 @@
+#!/bin/bash
+export AUTH_COMMIT_HASH=464a18d61b7620b241c8a767a0ff18cf8b409dd2

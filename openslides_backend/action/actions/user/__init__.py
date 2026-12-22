@@ -6,6 +6,7 @@ from . import (  # noqa
     send_magic_link,
     create,
     delete,
+    idm_save_user,
     merge_together,
     participant_import,
     participant_json_upload,

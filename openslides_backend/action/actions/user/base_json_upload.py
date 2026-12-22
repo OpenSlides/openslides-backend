@@ -107,6 +107,9 @@ class BaseUserJsonUpload(UsernameMixin, BaseJsonUploadAction):
         self.generate_statistics()
         return {}
 
+    def get_row_state_for_update_row(self, id_: int) -> ImportState:
+        return ImportState.DONE
+
     def validate_entry(self, entry: dict[str, Any]) -> dict[str, Any]:
         messages: list[str] = []
         id_: int | None = None
@@ -114,11 +117,11 @@ class BaseUserJsonUpload(UsernameMixin, BaseJsonUploadAction):
             check_result = self.username_lookup.check_duplicate(username)
             id_ = cast(int, self.username_lookup.get_field_by_name(username, "id"))
             if check_result == ResultType.FOUND_ID and id_ != 0:
-                self.row_state = ImportState.DONE
+                self.row_state = self.get_row_state_for_update_row(id_)
                 entry["id"] = id_
                 entry["username"] = {
                     "value": username,
-                    "info": ImportState.DONE,
+                    "info": self.row_state,
                     "id": id_,
                 }
             elif check_result == ResultType.NOT_FOUND or id_ == 0:
@@ -158,7 +161,7 @@ class BaseUserJsonUpload(UsernameMixin, BaseJsonUploadAction):
                     username = self.names_email_lookup.get_field_by_name(
                         names_and_email, "username"
                     )
-                    self.row_state = ImportState.DONE
+                    self.row_state = self.get_row_state_for_update_row(id_)
                     entry["id"] = id_
                     entry["username"] = {
                         "value": (
@@ -166,7 +169,7 @@ class BaseUserJsonUpload(UsernameMixin, BaseJsonUploadAction):
                             if isinstance(username, dict)
                             else username
                         ),
-                        "info": ImportState.DONE,
+                        "info": self.row_state,
                         "id": id_,
                     }
                 elif check_result == ResultType.NOT_FOUND or id_ == 0:
@@ -231,7 +234,7 @@ class BaseUserJsonUpload(UsernameMixin, BaseJsonUploadAction):
                     entry["member_number"] = {
                         "id": id_,
                         "value": member_number,
-                        "info": ImportState.DONE,
+                        "info": self.get_row_state_for_update_row(id_),
                     }
                     if not entry.get("username"):
                         entry["username"] = {
@@ -244,7 +247,7 @@ class BaseUserJsonUpload(UsernameMixin, BaseJsonUploadAction):
                     ):
                         entry["username"]["info"] = ImportState.NEW
                     if self.row_state != ImportState.ERROR:
-                        self.row_state = ImportState.DONE
+                        self.row_state = entry["member_number"]["info"]
                 elif check_result == ResultType.FOUND_MORE_IDS:
                     self.row_state = ImportState.ERROR
                     entry["member_number"] = {
@@ -390,7 +393,7 @@ class BaseUserJsonUpload(UsernameMixin, BaseJsonUploadAction):
         entry: dict[str, Any],
         messages: list[str],
         failing_msg: str,
-        field_groups: str = "ABDEFGHIJ",
+        field_groups: str = "ABDEGHIJ",
     ) -> None:
         payload_index = entry.pop("payload_index", None)
         # swapping needed for get_failing_fields and setting import states not to fail
@@ -499,7 +502,7 @@ class BaseUserJsonUpload(UsernameMixin, BaseJsonUploadAction):
                 if (username := entry.get("username"))
             ],
             field="username",
-            mapped_fields=["username"],
+            mapped_fields=["username", "meeting_ids"],
         )
         self.names_email_lookup = Lookup(
             self.datastore,
@@ -518,7 +521,7 @@ class BaseUserJsonUpload(UsernameMixin, BaseJsonUploadAction):
                 and names_email != ("", "", "")
             ],
             field=("first_name", "last_name", "email"),
-            mapped_fields=["username"],
+            mapped_fields=["username", "meeting_ids"],
         )
         self.member_number_lookup = Lookup(
             self.datastore,
@@ -529,7 +532,7 @@ class BaseUserJsonUpload(UsernameMixin, BaseJsonUploadAction):
                 if (member_number := entry.get("member_number"))
             ],
             field="member_number",
-            mapped_fields=["username", "member_number"],
+            mapped_fields=["username", "member_number", "meeting_ids"],
         )
         self.gender_dict = self.datastore.get_all(
             "gender", ["id", "name"], lock_result=False

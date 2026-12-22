@@ -1,5 +1,5 @@
 {
-    "_migration_index": 100,
+    "_migration_index": 104,
     "gender":{
         "1":{
             "id": 1,
@@ -272,6 +272,7 @@
             "welcome_text": "[Space for your welcome text.]",
             "start_time": "2011-11-11T11:11:11+01:00",
             "end_time": "2011-03-09T12:00:00+01:00",
+            "enable_idm_matching": false,
             "conference_open_microphone": false,
             "conference_open_video": false,
             "conference_auto_connect": false,
@@ -355,6 +356,7 @@
             "motions_export_submitter_recommendation": true,
             "motions_export_follow_recommendation": false,
             "motions_enable_restricted_editor_for_non_manager": true,
+            "motions_enable_consultation_sequence": true,
             "motion_poll_ballot_paper_selection": "CUSTOM_NUMBER",
             "motion_poll_ballot_paper_number": 8,
             "motion_poll_default_type": "pseudoanonymous",
