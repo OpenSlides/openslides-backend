@@ -487,6 +487,44 @@ class MeetingImport(BaseActionTestCase):
         self.assert_status_code(response, 400)
         assert "Invalid collections: organization." in response.json["message"]
 
+    def test_import_exported_template(self) -> None:
+        response = self.request("meeting.update", {"id": 1, "set_as_template": True})
+        self.assert_status_code(response, 200)
+        meeting_json = export_meeting(
+            self.datastore, 1, transform_datetime_decimal=True
+        )
+        # Free the unique external ID so we can reimport the export unchanged.
+        self.set_models({"meeting/1": {"external_id": "ext_id_2"}})
+
+        response = self.request(
+            "meeting.import", {"committee_id": 60, "meeting": meeting_json}
+        )
+
+        self.assert_status_code(response, 200)
+        self.assert_model_exists("meeting/2", {"template_for_organization_id": 1})
+        self.assert_model_exists(
+            ONE_ORGANIZATION_FQID, {"template_meeting_ids": [1, 2]}
+        )
+
+    def test_import_template_from_another_organization(self) -> None:
+        request_data = self.create_request_data()
+        request_data["meeting"]["meeting"]["1"]["template_for_organization_id"] = 42
+
+        response = self.request("meeting.import", request_data)
+
+        self.assert_status_code(response, 200)
+        self.assert_model_exists("meeting/2", {"template_for_organization_id": 1})
+        self.assert_model_exists(ONE_ORGANIZATION_FQID, {"template_meeting_ids": [2]})
+
+    def test_import_invalid_template_organization_id(self) -> None:
+        request_data = self.create_request_data()
+        request_data["meeting"]["meeting"]["1"]["template_for_organization_id"] = "bad"
+
+        response = self.request("meeting.import", request_data)
+
+        self.assert_status_code(response, 400)
+        assert "template_for_organization_id" in response.json["message"]
+
     def test_replace_ids_and_write_to_datastore(self) -> None:
         request_data = self.create_request_data(
             {
@@ -569,6 +607,7 @@ class MeetingImport(BaseActionTestCase):
                 "committee_id": 60,
                 "enable_anonymous": False,
                 "is_active_in_organization_id": 1,
+                "template_for_organization_id": None,
             },
         )
         assert start <= round(meeting_2.get("imported_at", 0).timestamp()) <= end
@@ -613,7 +652,10 @@ class MeetingImport(BaseActionTestCase):
         self.assert_model_exists(
             "committee/60", {"user_ids": [1, 2], "meeting_ids": [1, 2]}
         )
-        self.assert_model_exists(ONE_ORGANIZATION_FQID, {"active_meeting_ids": [1, 2]})
+        self.assert_model_exists(
+            ONE_ORGANIZATION_FQID,
+            {"active_meeting_ids": [1, 2], "template_meeting_ids": None},
+        )
 
     def test_check_calc_fields(self) -> None:
         request_data = self.create_request_data({})

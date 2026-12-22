@@ -15,6 +15,7 @@ Imports one meeting from a file. The file must only contain exactly one meeting.
 - `meeting/imported_at` hints if and when the meeting was imported.
 - The request user is assigned to the admin group.
 - meeting.is_active_in_organization_id is set.
+- An exported template stays a template in the destination organization. The source organization ID is ignored.
 - Checks, whether the organization.limit_of_meetings is unlimited(=0) or lower than the active meetings in organization.active_meeting_ids, if the new meeting is not archived (`is_active_in_organization_id` is set)
 - Searches for users and if username, first-name, last-name and email are identical uses this existing user instead of creating a duplicate. Keeps the data, including password, of the existing user. Relevant relations such as to the meeting are updated though.
 - For users that still have to be duplicated:
