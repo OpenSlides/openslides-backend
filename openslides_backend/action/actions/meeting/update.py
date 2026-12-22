@@ -128,6 +128,7 @@ meeting_settings_keys = [
     "motions_export_follow_recommendation",
     "motions_enable_restricted_editor_for_manager",
     "motions_enable_restricted_editor_for_non_manager",
+    "motions_enable_consultation_sequence",
     "motion_poll_ballot_paper_selection",
     "motion_poll_ballot_paper_number",
     "motion_poll_default_type",
@@ -193,6 +194,7 @@ class MeetingUpdate(
             "jitsi_room_name",
             "jitsi_room_password",
             "enable_anonymous",
+            "enable_idm_matching",
             "custom_translations",
             "present_user_ids",
             *Meeting.all_default_projectors(),
@@ -372,6 +374,7 @@ class MeetingUpdate(
                 for field in [
                     "external_id",
                     "enable_anonymous",
+                    "enable_idm_matching",
                     "custom_translations",
                 ]
             ]

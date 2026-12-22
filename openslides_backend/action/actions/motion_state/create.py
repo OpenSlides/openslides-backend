@@ -39,6 +39,7 @@ class MotionStateCreateAction(WeightMixin, CreateActionWithInferredMeeting):
             "allow_amendment_forwarding",
             "set_workflow_timestamp",
             "state_button_label",
+            "is_internal",
         ],
     )
     permission = Permissions.Motion.CAN_MANAGE
