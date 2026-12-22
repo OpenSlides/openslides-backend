@@ -72,13 +72,20 @@ def test_simple(db_connection: Connection) -> None:
                 "\n"
                 "{url}\n"
                 "Username: {username}\n"
-                "Password: {password}\n"
+                "Sign in to OpenSlides: {magicLink}\n"
+                "\n"
+                "Alternatively scan this QR Code on your phone:\n"
+                "{qrCode}\n"
                 "\n"
                 "\n"
                 "This email was generated automatically.",
                 "users_email_replyto": None,
                 "users_email_sender": "OpenSlides",
                 "users_email_subject": "OpenSlides access data",
+                "idm_identity_key": None,
+                "idm_organization_management_key": None,
+                "idm_committee_management_key": None,
+                "idm_mapper_ids": None,
             },
         },
         "theme": {

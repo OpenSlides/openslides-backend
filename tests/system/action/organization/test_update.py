@@ -13,7 +13,6 @@ class OrganizationUpdateActionTest(BaseActionTestCase):
         dict[str, str | ListOfDicts | dict[str, str | dict[str, str] | ListOfDicts]]
     ]
     saml_attr_mapping: dict[str, str | MeetingMappers] = {
-        "saml_id": "username",
         "title": "title",
         "first_name": "firstName",
         "last_name": "lastName",
@@ -75,178 +74,6 @@ class OrganizationUpdateActionTest(BaseActionTestCase):
             response.json["message"],
         )
 
-    def test_update_with_meeting(self) -> None:
-        self.saml_attr_mapping.update(
-            {
-                "meeting_mappers": [
-                    {
-                        "name": "Mapper-Name",
-                        "external_id": "Landtag",
-                        "allow_update": "false",
-                        "conditions": [
-                            {"attribute": "membernumber", "condition": r"1426\d{4,6}$"},
-                            {"attribute": "function", "condition": "board"},
-                        ],
-                        "mappings": {
-                            "groups": [
-                                {
-                                    "attribute": "membership",
-                                    "default": "admin, standard",
-                                }
-                            ],
-                            "structure_levels": [
-                                {
-                                    "attribute": "ovname",
-                                    "default": "struct1, struct2",
-                                }
-                            ],
-                            "number": {"attribute": "p_number"},
-                            "comment": {
-                                "attribute": "idp_comment",
-                                "default": "Group set via SSO",
-                            },
-                            "vote_weight": {
-                                "attribute": "vote",
-                                "default": "1.000000",
-                            },
-                            "present": {
-                                "attribute": "present_key",
-                                "default": "True",
-                            },
-                        },
-                    }
-                ]
-            }
-        ),
-        response = self.request(
-            "organization.update",
-            {
-                "id": 1,
-                "name": "testtest",
-                "description": "blablabla",
-                "saml_attr_mapping": self.saml_attr_mapping,
-            },
-        )
-        self.assert_status_code(response, 200)
-        self.assert_model_exists(
-            ONE_ORGANIZATION_FQID,
-            {
-                "name": "testtest",
-                "description": "blablabla",
-                "saml_attr_mapping": self.saml_attr_mapping,
-            },
-        )
-
-    def test_update_with_meeting_missing_ext_id(self) -> None:
-        self.saml_attr_mapping.update(
-            {"meeting_mappers": [{"external_idx": "Landtag"}]}
-        ),
-        response = self.request(
-            "organization.update",
-            {
-                "id": 1,
-                "name": "testtest",
-                "description": "blablabla",
-                "saml_attr_mapping": self.saml_attr_mapping,
-            },
-        )
-        self.assert_status_code(response, 400)
-        assert (
-            "data.saml_attr_mapping.meeting_mappers[0] must contain ['external_id'] properties"
-            in response.json["message"]
-        )
-
-    def test_update_with_meeting_wrong_attr(self) -> None:
-        self.saml_attr_mapping.update(
-            {"meeting_mappers": [{"external_id": "Landtag", "unknown_field": " "}]}
-        ),
-        response = self.request(
-            "organization.update",
-            {
-                "id": 1,
-                "name": "testtest",
-                "description": "blablabla",
-                "saml_attr_mapping": self.saml_attr_mapping,
-            },
-        )
-        self.assert_status_code(response, 400)
-        assert (
-            "data.saml_attr_mapping.meeting_mappers[0] must not contain {'unknown_field'} properties"
-            in response.json["message"]
-        )
-
-        self.saml_attr_mapping.update(
-            {
-                "meeting_mappers": [
-                    {"external_id": "Landtag", "mappings": {"unknown_field": " "}}
-                ]
-            }
-        ),
-        response = self.request(
-            "organization.update",
-            {
-                "id": 1,
-                "name": "testtest",
-                "description": "blablabla",
-                "saml_attr_mapping": self.saml_attr_mapping,
-            },
-        )
-        self.assert_status_code(response, 400)
-        assert (
-            "data.saml_attr_mapping.meeting_mappers[0].mappings must not contain {'unknown_field'} properties"
-            in response.json["message"]
-        )
-
-        self.saml_attr_mapping.update(
-            {
-                "meeting_mappers": [
-                    {
-                        "external_id": "Landtag",
-                        "mappings": {"vote_weight": {"unknown_field": " "}},
-                    }
-                ]
-            }
-        ),
-        response = self.request(
-            "organization.update",
-            {
-                "id": 1,
-                "name": "testtest",
-                "description": "blablabla",
-                "saml_attr_mapping": self.saml_attr_mapping,
-            },
-        )
-        self.assert_status_code(response, 400)
-        assert (
-            "data.saml_attr_mapping.meeting_mappers[0].mappings.vote_weight must not contain {'unknown_field'} properties"
-            in response.json["message"]
-        )
-
-        self.saml_attr_mapping.update(
-            {
-                "meeting_mappers": [
-                    {
-                        "external_id": "Landtag",
-                        "mappings": {"groups": [{"unknown_field": " "}]},
-                    }
-                ]
-            }
-        ),
-        response = self.request(
-            "organization.update",
-            {
-                "id": 1,
-                "name": "testtest",
-                "description": "blablabla",
-                "saml_attr_mapping": self.saml_attr_mapping,
-            },
-        )
-        self.assert_status_code(response, 400)
-        assert (
-            "data.saml_attr_mapping.meeting_mappers[0].mappings.groups[0] must not contain {'unknown_field'} properties"
-            in response.json["message"]
-        )
-
     def test_update_some_more_fields(self) -> None:
         response = self.request(
             "organization.update",
@@ -266,7 +93,7 @@ class OrganizationUpdateActionTest(BaseActionTestCase):
                 "users_email_sender": "email_sender",
                 "users_email_replyto": " email@replyto.de  ",
                 "users_email_subject": "email subject",
-                "users_email_body": "Dear {name},\n\nthis is your personal OpenSlides login:\n\n{url}\nUsername: {username}\nPassword: {password}\n\n\nThis email was generated automatically.",
+                "users_email_body": "Dear {name},\n\nthis is your personal OpenSlides login:\n\n{url}\nUsername: {username}\nSign in to OpenSlides: {magicLink}\n\nAlternatively scan this QR Code on your phone:\n{qrCode}\n\n\nThis email was generated automatically.",
                 "require_duplicate_from": True,
                 "saml_enabled": True,
                 "saml_login_button_text": "Text for SAML login button",
@@ -309,7 +136,7 @@ class OrganizationUpdateActionTest(BaseActionTestCase):
                 "users_email_sender": "email_sender",
                 "users_email_replyto": "email@replyto.de",
                 "users_email_subject": "email subject",
-                "users_email_body": "Dear {name},\n\nthis is your personal OpenSlides login:\n\n{url}\nUsername: {username}\nPassword: {password}\n\n\nThis email was generated automatically.",
+                "users_email_body": "Dear {name},\n\nthis is your personal OpenSlides login:\n\n{url}\nUsername: {username}\nSign in to OpenSlides: {magicLink}\n\nAlternatively scan this QR Code on your phone:\n{qrCode}\n\n\nThis email was generated automatically.",
                 "require_duplicate_from": True,
                 "saml_enabled": True,
                 "saml_login_button_text": "Text for SAML login button",
@@ -429,27 +256,6 @@ class OrganizationUpdateActionTest(BaseActionTestCase):
         self.assert_status_code(response, 400)
         assert "data.saml_attr_mapping must be object" in response.json["message"]
 
-    def test_update_broken_saml_attr_mapping_missing_saml_id(self) -> None:
-        response = self.request(
-            "organization.update", {"id": 1, "saml_attr_mapping": {"x": "y"}}
-        )
-        self.assert_status_code(response, 400)
-        assert (
-            "data.saml_attr_mapping must contain ['saml_id'] properties"
-            in response.json["message"]
-        )
-
-    def test_update_broken_saml_attr_mapping_unknown_field(self) -> None:
-        response = self.request(
-            "organization.update",
-            {"id": 1, "saml_attr_mapping": {"saml_id": "111", "unkown_field": "xxx"}},
-        )
-        self.assert_status_code(response, 400)
-        assert (
-            "data.saml_attr_mapping must not contain {'unkown_field'} properties"
-            in response.json["message"]
-        )
-
     def test_update_default_language(self) -> None:
         response = self.request(
             "organization.update", {"id": 1, "default_language": "it"}
@@ -470,6 +276,44 @@ class OrganizationUpdateActionTest(BaseActionTestCase):
         )
         response = self.request("organization.update", {"id": 1, "name": "blablabla"})
         self.assert_status_code(response, 200)
+
+    def test_update_group_a_permissions_saml(self) -> None:
+        self.set_organization_management_level(
+            OrganizationManagementLevel.CAN_MANAGE_ORGANIZATION
+        )
+        response = self.request(
+            "organization.update",
+            {
+                "id": 1,
+                "saml_login_button_text": "Text for SAML login button",
+                "saml_attr_mapping": self.saml_attr_mapping,
+                "saml_metadata_idp": dedent("""
+                    <md:EntityDescriptor xmlns="urn:oasis:names:tc:SAML:2.0:metadata"
+                        xmlns:md="urn:oasis:names:tc:SAML:2.0:metadata"
+                        xmlns:saml="urn:oasis:names:tc:SAML:2.0:assertion" xmlns:ds="http://www.w3.org/2000/09/xmldsig#"
+                        entityID="https://auth.digiv.de/auth/realms/demo">
+                        </md:IDPSSODescriptor>
+                    </md:EntityDescriptor>
+                    """),
+                "saml_metadata_sp": dedent("""
+                    <EntityDescriptor
+                    xmlns:md="urn:oasis:names:tc:SAML:2.0:metadata"
+                    xmlns:saml="urn:oasis:names:tc:SAML:2.0:assertion"
+                    xmlns:ds="http://www.w3.org/2000/09/xmldsig#"
+                    entityID="http://localhost:9004/saml/metadata">
+                    </EntityDescriptor>
+                    """),
+                "saml_private_key": "private key dependency",
+            },
+        )
+        self.assert_status_code(response, 200)
+
+    def test_update_permissions_saml_enabled(self) -> None:
+        self.set_organization_management_level(
+            OrganizationManagementLevel.CAN_MANAGE_ORGANIZATION
+        )
+        response = self.request("organization.update", {"id": 1, "saml_enabled": True})
+        self.assert_status_code(response, 403)
 
     def test_update_group_b_no_permissions(self) -> None:
         self.set_organization_management_level(

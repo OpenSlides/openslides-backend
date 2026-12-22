@@ -56,7 +56,9 @@ class GetMediafileContext(BasePresenter):
                 "child_ids",
             ],
         )
-        mediafiles = self.datastore.get_many([gmr]).get("mediafile", {})
+        mediafiles = self.datastore.get_many([gmr], lock_result=False).get(
+            "mediafile", {}
+        )
         self.check_permissions(
             {mediafile["owner_id"] for mediafile in mediafiles.values()}
         )
@@ -146,7 +148,7 @@ class GetMediafileContext(BasePresenter):
                 )
             )
         if len(gmrs):
-            data = self.datastore.get_many(gmrs)
+            data = self.datastore.get_many(gmrs, lock_result=False)
         else:
             data = {}
         if meetings := data.get("meeting"):
@@ -194,18 +196,20 @@ class GetMediafileContext(BasePresenter):
         meeting_mediafiles = data.get("meeting_mediafile", {})
         if children := data.get("mediafile", {}):
             for i, child in enumerate(children.values()):
-                child_number_of_children, child_meeting_data = (
-                    self.get_children_amount_and_meeting_data(
-                        child, meeting_mediafiles if i == 0 else {}
-                    )
+                (
+                    child_number_of_children,
+                    child_meeting_data,
+                ) = self.get_children_amount_and_meeting_data(
+                    child, meeting_mediafiles if i == 0 else {}
                 )
                 self.merge_meeting_data(child_meeting_data, meeting_data)
                 number_of_children += child_number_of_children
         elif meeting_mediafiles:
-            child_number_of_children, child_meeting_data = (
-                self.get_children_amount_and_meeting_data(
-                    meeting_mediafiles=meeting_mediafiles
-                )
+            (
+                child_number_of_children,
+                child_meeting_data,
+            ) = self.get_children_amount_and_meeting_data(
+                meeting_mediafiles=meeting_mediafiles
             )
             self.merge_meeting_data(child_meeting_data, meeting_data)
             number_of_children += child_number_of_children

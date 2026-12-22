@@ -4,7 +4,7 @@ from typing import Any
 from ....models.models import MotionState, MotionWorkflow
 from ....permissions.permissions import Permissions
 from ....shared.exceptions import ActionException
-from ....shared.schema import str_list_schema
+from ....shared.schema import optional_str_schema, str_list_schema
 from ...mixins.sequential_numbers_mixin import SequentialNumbersMixin
 from ...util.default_schema import DefaultSchema
 from ...util.register import register_action
@@ -44,9 +44,12 @@ class MotionWorkflowImport(SequentialNumbersMixin):
                             "set_workflow_timestamp",
                             "allow_motion_forwarding",
                             "allow_amendment_forwarding",
+                            "is_internal",
+                            "state_button_label",
                         ),
                         "next_state_names": str_list_schema,
                         "previous_state_names": str_list_schema,
+                        "submitter_withdraw_state_name": optional_str_schema,
                     },
                     "additionalProperties": False,
                 },
@@ -73,6 +76,8 @@ class MotionWorkflowImport(SequentialNumbersMixin):
                 state_data["first_state_of_workflow_id"] = instance["id"]
             del state_data["next_state_names"]
             del state_data["previous_state_names"]
+            if "submitter_withdraw_state_name" in state_data:
+                del state_data["submitter_withdraw_state_name"]
             state_data["workflow_id"] = instance["id"]
             action_data.append(state_data)
             first = False
@@ -100,6 +105,10 @@ class MotionWorkflowImport(SequentialNumbersMixin):
                 self.name_to_id[state_tmp]
                 for state_tmp in state["previous_state_names"]
             ]
+            if withdraw_state_name := state.get("submitter_withdraw_state_name"):
+                data["submitter_withdraw_state_id"] = self.name_to_id[
+                    withdraw_state_name
+                ]
             action_data.append(data)
         self.execute_other_action(
             MotionStateUpdateAction,
@@ -118,9 +127,11 @@ class MotionWorkflowImport(SequentialNumbersMixin):
                 needed_names.add(name)
             for name in state["previous_state_names"]:
                 needed_names.add(name)
+            if name := state.get("submitter_withdraw_state_name"):
+                needed_names.add(name)
         if not needed_names.issubset(found_names):
             raise ActionException(
-                "Some state names in first_state_name or next_state_names or previous_state_names are not found in the state list."
+                "Some state names in first_state_name, next_state_names, previous_state_names or submitter_withdraw_state_name are not found in the state list."
             )
         states_dict = {}
         for state in states:

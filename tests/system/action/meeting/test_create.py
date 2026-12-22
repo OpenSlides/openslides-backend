@@ -64,6 +64,7 @@ class MeetingCreateActionTest(BaseActionTestCase):
                 "motion_workflow_ids": [1, 2],
                 "motions_default_workflow_id": 1,
                 "motions_default_amendment_workflow_id": 1,
+                "motions_enable_consultation_sequence": True,
                 "motion_state_ids": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14],
                 "list_of_speakers_countdown_id": 1,
                 "poll_countdown_id": 2,
@@ -418,7 +419,7 @@ class MeetingCreateActionTest(BaseActionTestCase):
                 "users_pdf_welcometext": "[Platz für Ihren Begrüßungs- und Hilfetext.]",
                 "users_email_sender": "OpenSlides",
                 "users_email_subject": "OpenSlides-Zugangsdaten",
-                "users_email_body": "Hallo {name},\n\nhier ist Ihr persönlicher OpenSlides-Zugang:\n\n{url}\nBenutzername: {username}\nPasswort: {password}\n\n\nDiese E-Mail wurde automatisch erstellt.",
+                "users_email_body": "Hallo {name},\n\nhier ist Ihr persönlicher OpenSlides-Zugang:\n\n{url}\nBenutzername: {username}\nPasswort: {magicLink}\n\n\nDiese E-Mail wurde automatisch erstellt.",
             },
         )
         for i, name in enumerate(["Default", "Admin", "Delegates", "Staff"], 1):

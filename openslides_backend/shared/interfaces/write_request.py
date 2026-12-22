@@ -18,6 +18,7 @@ class WriteRequest:
     information: HistoryInformation | None = None
     user_id: int | None = None
     locked_fields: dict[str, CollectionFieldLock] = field(default_factory=dict)
+    defer_constraints: list[str] | None = None
 
 
 @dataclass

@@ -39,7 +39,7 @@ search_for_id_by_external_id_schema = fastjsonschema.compile(
 class SearchForIdByExternalId(BasePresenter):
     """
     Search the collection for a entry with external_id. If found just one,
-    returns the id. If the collection is "user", search the saml_id.
+    returns the id.
     """
 
     schema = search_for_id_by_external_id_schema
@@ -61,7 +61,7 @@ class SearchForIdByExternalId(BasePresenter):
         if is_group := self.data["collection"] == "group":
             mapped_fields.append("meeting_id")
         filtered = self.datastore.filter(
-            self.data["collection"], filter_, mapped_fields
+            self.data["collection"], filter_, mapped_fields, lock_result=False
         )
         if is_group and len(filtered):
             self.filter_out_locked_meeting_groups(filtered)

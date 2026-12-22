@@ -22,6 +22,7 @@
     first_state_of_workflow_id: Id;
     state_button_label: string;
     weight: number;
+    is_internal: boolean;
 }
 ```
 

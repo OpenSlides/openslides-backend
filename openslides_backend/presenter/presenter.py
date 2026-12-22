@@ -12,6 +12,7 @@ from ..http.request import Request
 from ..shared.exceptions import PresenterException
 from ..shared.handlers.base_handler import BaseHandler
 from ..shared.schema import schema_version
+from ..shared.util import json_schema_error_to_str
 from .base import BasePresenter
 from .presenter_interface import Payload, PresenterResponse
 
@@ -63,7 +64,7 @@ class PresenterHandler(BaseHandler):
     Presenter handler. It is the concret implementation of Presenter interface.
     """
 
-    def handle_request(self, request: Request) -> tuple[PresenterResponse, str | None]:
+    def handle_request(self, request: Request) -> PresenterResponse:
         """
         Takes payload and user id and handles this request by validating and
         parsing the presentations.
@@ -72,14 +73,15 @@ class PresenterHandler(BaseHandler):
         try:
             self.validate(request.json)
         except JsonSchemaException as exception:
-            raise PresenterException(exception.message)
+            raise PresenterException(json_schema_error_to_str(exception))
 
         # Parse presentations and creates response
         with get_new_os_conn() as conn:
             self.datastore = ExtendedDatabase(conn, self.logging, self.env)
-            response, access_token = self.parse_presenters(request)
+            self.datastore.never_lock = True
+            response = self.parse_presenters(request)
         self.logger.debug("Request was successful. Send response now.")
-        return response, access_token
+        return response
 
     def validate(self, payload: Payload) -> None:
         """
@@ -91,7 +93,7 @@ class PresenterHandler(BaseHandler):
 
     def parse_presenters(
         self, request: Request
-    ) -> tuple[PresenterResponse, str | None]:
+    ) -> PresenterResponse:
         """
         Parses presenter request send by client. Raises PresenterException
         if something went wrong.
@@ -108,11 +110,7 @@ class PresenterHandler(BaseHandler):
                 )
             presenters.append(presenter)
 
-        self.services.authentication().set_authentication(
-            request.headers.get("Authorization", "")
-        )
-        access_token: str | None = None
-        user_id, access_token = self.services.authentication().authenticate()
+        user_id = self.services.authentication().authenticate(request.headers.get("Authorization", ""))
 
         response = []
         for PresenterClass in presenters:
@@ -128,4 +126,4 @@ class PresenterHandler(BaseHandler):
             result = presenter_instance.get_result()
             response.append(result)
         self.logger.debug("Presenter data ready.")
-        return response, access_token
+        return response
