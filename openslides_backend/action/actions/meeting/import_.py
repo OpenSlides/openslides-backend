@@ -272,6 +272,13 @@ class MeetingImport(
         for collection, id_ in models_to_remove:
             del meeting_json[collection][str(id_)]
 
+        # Keep the template status without importing a link to the source organization.
+        meeting = self.get_meeting_from_json(meeting_json)
+        template_org_id = meeting.get("template_for_organization_id")
+        is_template = type(template_org_id) is int and template_org_id > 0
+        if is_template:
+            meeting["template_for_organization_id"] = None
+
         # check datavalidation
         checker = Checker(
             data=meeting_json,
@@ -306,6 +313,8 @@ class MeetingImport(
         self.transform_json_fields(instance)
         self.check_limit_of_meetings()
         self.update_meeting_and_users(instance)
+        if is_template:
+            meeting["template_for_organization_id"] = ONE_ORGANIZATION_ID
 
         # replace ids in the meeting_json
         self.create_replace_map(meeting_json)
