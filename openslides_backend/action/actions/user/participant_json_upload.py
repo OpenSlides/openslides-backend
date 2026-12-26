@@ -1,4 +1,5 @@
 from collections.abc import Iterable
+from decimal import Decimal
 from typing import Any
 
 from openslides_backend.models.models import MeetingUser
@@ -275,6 +276,8 @@ class ParticipantJsonUpload(BaseUserJsonUpload, ParticipantCommon):
         return db_model.get(self.property_to_equivalent[field][1])
 
     def get_true_value_from_object(self, entry: dict[str, Any], field: str) -> Any:
+        if field == "vote_weight":
+            return Decimal(entry["value"])
         if field == self.property_to_equivalent[field][1]:
             return entry["value"]
         return super().get_true_value_from_object(entry, field)
