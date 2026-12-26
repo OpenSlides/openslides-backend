@@ -628,6 +628,47 @@ class ParticipantJsonUpload(BaseActionTestCase):
         ]
         assert "list_delete_amounts" not in response.json["results"][0][0]["rows"][0]
 
+    def assert_vote_weight_preview(
+        self, stored: str, uploaded: str, expected: dict[str, Any]
+    ) -> None:
+        self.create_meeting()
+        meeting_user_ids: list[int] = []
+        self.create_user("alice", [1], meeting_user_ids=meeting_user_ids)
+        self.update_model(
+            f"meeting_user/{meeting_user_ids[0]}", {"vote_weight": stored}
+        )
+        response = self.request(
+            "participant.json_upload",
+            {
+                "meeting_id": 1,
+                "data": [{"username": "alice", "vote_weight": uploaded}],
+            },
+        )
+        self.assert_status_code(response, 200)
+        result = response.json["results"][0][0]
+        row = result["rows"][0]
+        assert row["state"] == ImportState.DONE
+        assert row["data"]["vote_weight"] == expected
+        preview = self.get_model(f"import_preview/{result['id']}")
+        assert preview["result"]["rows"][0]["data"]["vote_weight"] == expected
+
+    def test_json_upload_unchanged_integer_vote_weight(self) -> None:
+        self.assert_vote_weight_preview(
+            "3.000000", "3", {"value": "3.000000", "info": ImportState.DONE}
+        )
+
+    def test_json_upload_unchanged_fractional_vote_weight(self) -> None:
+        self.assert_vote_weight_preview(
+            "1.120000", "1.12", {"value": "1.120000", "info": ImportState.DONE}
+        )
+
+    def test_json_upload_changed_vote_weight(self) -> None:
+        self.assert_vote_weight_preview(
+            "1.120000",
+            "1.120001",
+            {"value": "1.120001", "info": ImportState.DONE, "changed": True},
+        )
+
     def test_json_upload_invalid_vote_weight(self) -> None:
         self.set_up_test_models()
         response = self.request(
