@@ -61,8 +61,18 @@ class MigrationHandler(BaseHandler):
             unified_repl_tables = (
                 MigrationHelper.get_unified_replace_tables_from_database(ver_cursor)
             )
-        for collection in unified_repl_tables:
-            table_name = get_table_name_func(collection)
+            existing_replace_tables = ver_cursor.execute(
+                "SELECT table_name FROM information_schema.tables WHERE table_name = ANY(%s);",
+                (
+                    [
+                        get_table_name_func(collection)
+                        for collection in unified_repl_tables
+                    ],
+                ),
+            ).fetchall()
+
+        for entry in existing_replace_tables:
+            table_name = entry["table_name"]
             table = sql.Identifier(table_name)
             # update primary keys.
             result = self.migration_cursor.execute(
@@ -141,13 +151,13 @@ class MigrationHandler(BaseHandler):
 
                 # Proceed deferred triggers before applying cleanup statements
                 self.apply_cleanup_statements(index)
+                if index == max_pending_index:
+                    get_table_name_func = mig_class.get_table_name
 
                 with self.ver_conn.cursor() as ver_curs:
                     MigrationHelper.set_database_migration_info(
                         ver_curs, index, MigrationState.MIGRATION_FINISHED
                     )
-                if index == max_pending_index:
-                    get_table_name_func = mig_class.get_table_name
             except Exception as e:
                 MigrationHelper.migrate_thread_exception = e
                 with self.ver_conn.cursor() as ver_curs:
