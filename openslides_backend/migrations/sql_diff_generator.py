@@ -1640,6 +1640,8 @@ class EditHelper:
             field_def_new
         )
         new_collections: list[str] = [ff.table for ff in new_foreign]
+        alter_views.add(collection_name)
+        alter_views.update(new_collections)
         if (new_type := field_def_new["type"]) == field_def_old["type"]:
             if new_type == "generic-relation":
                 recreate_triggers = False

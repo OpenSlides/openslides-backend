@@ -58,6 +58,9 @@ DROP TYPE enum_onehundred_percent_bases;
 
 -- RENAME SECTION --
 ALTER TYPE enum_group_permissions RENAME VALUE 'poll.can_manage' TO 'agenda_item.can_manage_polls';
+ALTER TYPE enum_group_permissions ADD VALUE 'agenda_item.can_see_polls' AFTER 'agenda_item.can_manage_polls';
+ALTER TYPE enum_group_permissions ADD VALUE 'assignment.can_see_polls' AFTER 'assignment.can_nominate_self';
+ALTER TYPE enum_group_permissions ADD VALUE 'motion.can_see_polls' AFTER 'motion.can_manage_polls';
 ALTER TYPE enum_meeting_motion_poll_projection_name_order_first RENAME TO enum_meeting_poll_projection_name_order_first;
 ALTER TABLE meeting_t RENAME COLUMN motion_poll_projection_name_order_first TO poll_projection_name_order_first;
 ALTER TABLE meeting_t RENAME COLUMN motion_poll_projection_max_columns TO poll_projection_max_columns;
@@ -729,6 +732,9 @@ CREATE VIEW "history_position" AS SELECT *,
 array(select he.id from history_entry_t he where he.position_id = h.id ORDER BY he.id) as entry_ids
 FROM history_position_t h;
 
+DROP VIEW "history_entry";
+
+CREATE VIEW "history_entry" AS SELECT * FROM history_entry_t h;
 
 DROP VIEW "list_of_speakers";
 
