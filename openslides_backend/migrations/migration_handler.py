@@ -61,6 +61,7 @@ class MigrationHandler(BaseHandler):
             unified_repl_tables = (
                 MigrationHelper.get_unified_replace_tables_from_database(ver_cursor)
             )
+            # Skip dropped tables
             existing_replace_tables = ver_cursor.execute(
                 "SELECT table_name FROM information_schema.tables WHERE table_name = ANY(%s);",
                 (
