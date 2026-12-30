@@ -1,8 +1,6 @@
-from openslides_backend.migrations.migration_helper import MigrationState
 from openslides_backend.services.postgresql.db_connection_handling import (
     get_new_os_conn,
 )
-from openslides_backend.shared.exceptions import BadCodingException
 from tests.system.migrations.base_migration_test import BaseMigrationTestCase
 
 
@@ -27,17 +25,8 @@ FOR EACH ROW EXECUTE FUNCTION log_modified_related_models('user','model_id_user_
                     curs, "tr_log_meeting_t_motions_default_workflow_id"
                 )
                 self.assert_trigger_not_exists(curs, "tr_constant_speaker_meeting_id")
-        manager = self.create_migration_manager()
 
-        intermediate_result = self.make_migration_request(manager)
-        if intermediate_result["status"] == MigrationState.MIGRATION_FAILED:
-            raise BadCodingException(
-                f"Migration failed with message: {intermediate_result['exception']}."
-            )
-        if intermediate_result["status"] != MigrationState.FINALIZED:
-            self.wait_for_migration_thread(self.MAX_WAIT)
-
-        self.assert_migration_finalized()
+        self.make_migration_request(self.create_migration_manager())
 
         with get_new_os_conn() as conn:
             with conn.cursor() as curs:

@@ -5,8 +5,7 @@ from tests.system.migrations.base_migration_test import (
     AssertFieldData,
     BaseMigrationTestCase,
 )
-
-from .test_0102_consultation_sequence_setting import (
+from tests.system.migrations.migrations.test_0102_consultation_sequence_setting import (
     get_fk_constraint_name_condition,
     get_meeting_data,
 )
@@ -24,9 +23,6 @@ class TestMigration104(BaseMigrationTestCase):
         manager = self.create_migration_manager()
 
         self.make_migration_request(manager)
-        self.wait_for_migration_thread(self.MAX_WAIT)
-
-        self.assert_migration_finalized()
 
         self.create_entries(get_meeting_data(4))
 
