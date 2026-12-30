@@ -736,6 +736,13 @@ DROP VIEW "history_entry";
 
 CREATE VIEW "history_entry" AS SELECT * FROM history_entry_t h;
 
+DROP VIEW "idm_mapper";
+
+CREATE VIEW "idm_mapper" AS SELECT *,
+array(select ic.id from idm_condition_t ic where ic.mapper_id = i.id ORDER BY ic.id) as condition_ids,
+array(select im.id from idm_mapping_t im where im.mapper_id = i.id ORDER BY im.id) as mapping_ids
+FROM idm_mapper_t i;
+
 DROP VIEW "list_of_speakers";
 
 CREATE VIEW "list_of_speakers" AS SELECT *,
